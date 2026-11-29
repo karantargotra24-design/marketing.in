@@ -1,14 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { getSupabaseConfig } from "./env";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+import { readServerEnv } from "./env";
 
-describe("getSupabaseConfig", () => {
-  it("is null in mock mode even if keys exist", () => {
-    expect(getSupabaseConfig({ APP_MODE: "mock", NEXT_PUBLIC_SUPABASE_URL: "u", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "k" })).toBeNull();
+describe("readServerEnv", () => {
+  it("lists missing settings", () => {
+    const r = readServerEnv({});
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.missing).toEqual(["DATABASE_URL", "SESSION_SECRET (32+ characters)"]);
   });
-  it("is null when a key is missing", () => {
-    expect(getSupabaseConfig({ APP_MODE: "real", NEXT_PUBLIC_SUPABASE_URL: "u" })).toBeNull();
+  it("rejects a short session secret", () => {
+    expect(readServerEnv({ DATABASE_URL: "postgres://x", SESSION_SECRET: "short" }).ok).toBe(false);
   });
-  it("returns config in real mode with keys", () => {
-    expect(getSupabaseConfig({ APP_MODE: "real", NEXT_PUBLIC_SUPABASE_URL: "u", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "k" })).toEqual({ url: "u", key: "k" });
+  it("marks cookies secure on https", () => {
+    const r = readServerEnv({ DATABASE_URL: "postgres://x", SESSION_SECRET: "x".repeat(32), APP_URL: "https://os.scapemedia.in" });
+    expect(r.ok && r.env.secureCookies).toBe(true);
   });
 });

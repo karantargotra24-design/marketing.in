@@ -1,0 +1,131 @@
+{
+  "at": "2026-11-29T13:31:03.099Z",
+  "base": "http://localhost:3000",
+  "results": [
+    {
+      "name": "rejects wrong password",
+      "ok": true,
+      "ms": 491
+    },
+    {
+      "name": "signed-out users are sent to login",
+      "ok": true,
+      "ms": 36
+    },
+    {
+      "name": "owner logs in",
+      "ok": true,
+      "ms": 238
+    },
+    {
+      "name": "create dealership client (auto pipeline)",
+      "ok": true,
+      "ms": 511
+    },
+    {
+      "name": "add custom field and read webhook URL",
+      "ok": true,
+      "ms": 1430
+    },
+    {
+      "name": "owner adds a team member",
+      "ok": true,
+      "ms": 556
+    },
+    {
+      "name": "enable speed-to-lead and test-drive automations from templates",
+      "ok": true,
+      "ms": 2115
+    },
+    {
+      "name": "webhook validates input and rejects bad tokens",
+      "ok": true,
+      "ms": 76
+    },
+    {
+      "name": "webhook lead is created, scored, assigned and gets a task",
+      "ok": true,
+      "ms": 219
+    },
+    {
+      "name": "stage change fires stage automation (WhatsApp skipped, logged)",
+      "ok": true,
+      "ms": 1052
+    },
+    {
+      "name": "log a call and a WhatsApp conversation",
+      "ok": true,
+      "ms": 1817
+    },
+    {
+      "name": "add lead manually",
+      "ok": true,
+      "ms": 405
+    },
+    {
+      "name": "import leads from CSV (invalid rows reported)",
+      "ok": true,
+      "ms": 529
+    },
+    {
+      "name": "pipeline board and lead table render",
+      "ok": true,
+      "ms": 1844
+    },
+    {
+      "name": "import Meta Ads CSV and get recommendations",
+      "ok": true,
+      "ms": 1679
+    },
+    {
+      "name": "plan a post and send it for client approval",
+      "ok": true,
+      "ms": 1735
+    },
+    {
+      "name": "AI Center saves conversation and states missing credentials",
+      "ok": true,
+      "ms": 1232
+    },
+    {
+      "name": "integrations show honest status",
+      "ok": true,
+      "ms": 1020
+    },
+    {
+      "name": "voice agent can be designed",
+      "ok": true,
+      "ms": 1359
+    },
+    {
+      "name": "dashboard and report render with data",
+      "ok": true,
+      "ms": 3485
+    },
+    {
+      "name": "owner creates a client portal login",
+      "ok": true,
+      "ms": 502
+    },
+    {
+      "name": "client portal: own report only, approves content, no staff access",
+      "ok": true,
+      "ms": 1992
+    },
+    {
+      "name": "member login works and sees assigned work",
+      "ok": true,
+      "ms": 464
+    },
+    {
+      "name": "mobile layout",
+      "ok": true,
+      "ms": 1558
+    },
+    {
+      "name": "no uncaught browser errors",
+      "ok": true,
+      "ms": 0
+    }
+  ]
+}

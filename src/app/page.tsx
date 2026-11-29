@@ -1,22 +1,7 @@
-import Link from "next/link";
-import { getAppMode } from "@/lib/appMode";
-import { InfoNotice } from "@/ui/Notice";
+import { redirect } from "next/navigation";
+import { getSessionUser, isStaff } from "@/services/auth";
 
-export default function Home() {
-  const mode = getAppMode();
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-4 py-8">
-      <h1 className="text-2xl font-bold">ScapeMedia Agency OS</h1>
-      <p className="text-lg">Setup OK ✅</p>
-      <InfoNotice>
-        Mode: <strong>{mode.toUpperCase()}</strong>.{" "}
-        {mode === "mock"
-          ? "Nothing is connected yet. All data is fake."
-          : "Real mode is on. Connections are configured in the server environment."}
-      </InfoNotice>
-      <Link href="/dashboard" className="rounded-lg bg-slate-900 p-3 text-center font-semibold text-white">
-        Open dashboard
-      </Link>
-    </main>
-  );
+export default async function Home() {
+  const u = await getSessionUser();
+  redirect(!u ? "/login" : isStaff(u) ? "/dashboard" : "/portal");
 }

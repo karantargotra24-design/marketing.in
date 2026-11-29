@@ -1,37 +1,37 @@
-# ScapeMedia Agency OS
+# ScapeMedia Growth OS
 
-AI-powered social media agency dashboard. **Early setup stage (Phase 0): nothing is connected, all data is mock.**
-Plan: [docs/ARCHITECTURE_PLAN.md](docs/ARCHITECTURE_PLAN.md)
+One platform for the agency, the team and every client: multi-client CRM, lead scoring, pipeline boards, AI agents, voice-agent design and call log, campaign analytics, content approvals, an automation studio, an honest integration center, and white-label client reports.
 
-## Run it (beginner steps)
-1. Install Node.js 20 or newer from https://nodejs.org (choose "LTS").
-2. Open a terminal in this folder and run: `npm install`
-3. Start the app: `npm run dev`
-4. Open http://localhost:3000 on your computer. You should see "Setup OK".
+- **Report:** [docs/GROWTH_OS_REPORT.md](docs/GROWTH_OS_REPORT.md)
+- **Deploy:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- **Screenshots:** [docs/screenshots](docs/screenshots)
 
-No accounts, API keys or passwords are needed in this phase.
+## Run locally
+1. Node.js 20+ and PostgreSQL 15+ (local install or Docker).
+2. `npm install`
+3. `cp .env.example .env.local`, then set `DATABASE_URL`, `SESSION_SECRET`, `APP_URL`, `CRON_SECRET`.
+4. `npm run db:local`
+   - Local Postgres only: installs the Supabase auth shim, then runs the migrations.
+   - Against Supabase, use `npm run db:migrate` instead.
+5. `npm run db:bootstrap -- --email you@scapemedia.in --password '<10+ chars>' --name "Your Name" --agency ScapeMedia`
+6. `npm run dev`, then open http://localhost:3000.
 
-## Useful commands
+## Commands
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start the app locally |
-| `npm test` | Run automated tests |
-| `npm run lint` | Check code style |
-| `npm run typecheck` | Check for type mistakes |
-| `npm run build` | Make a production build |
-
-## Secrets
-Copy `.env.example` to `.env.local` when keys are needed (later phases). `.env.local` is git-ignored. Never paste keys into code or chat.
+| `npm run dev` / `build` / `start` | Develop / production build / serve |
+| `npm test` | Unit tests |
+| `npm run test:rls` | Database tenant-isolation tests (rolled back) |
+| `npm run test:e2e` | Browser end-to-end test (needs `BASE_URL`, `OWNER_EMAIL`, `OWNER_PASSWORD`; creates "(test)" records) |
+| `npm run lint` / `typecheck` | Code checks |
 
 ## Folder map
-`src/app` pages · `src/ui` components · `src/services` business rules · `src/db` database · `src/agents` AI agents · `src/integrations` outside services
+- `src/app`: pages, server actions, API routes (`api/webhooks/leads/[token]`, `api/cron`, `api/leads/export`, `api/health`)
+- `src/ui`: components
+- `src/services`: business rules
+- `src/db`: SQL (RLS-scoped)
+- `src/integrations`: Anthropic, WhatsApp, Resend, webhooks
+- `supabase/migrations`, `supabase/tests`: schema and RLS tests
+- `tests/e2e`: browser test
 
-## Phase 1: login and clients (needs Supabase)
-1. Supabase dashboard → **Project Settings → API → Exposed schemas** → add `agency`.
-2. Supabase dashboard → **Authentication → Users → Add user**: your email + a password (8+ characters). Tick "Auto confirm".
-3. Tell Claude your email. It links that login to the "ScapeMedia" agency as **owner** (only the owner can do this step, there is no public sign-up).
-4. Create `.env.local` from `.env.example` and set `APP_MODE=real`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (both safe to expose; they are in Supabase → Settings → API).
-5. `npm run dev`, open `/login`.
-
-Without those keys the app stays in **MOCK mode** and shows example clients that are not saved.
-Note: this Supabase project is shared with the Academy app, so Academy students can create logins too. They cannot see anything in Agency OS because they have no agency profile.
+Secrets go in server environment variables only (`.env.local` is git-ignored).
