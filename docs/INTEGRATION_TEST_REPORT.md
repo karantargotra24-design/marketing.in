@@ -2,23 +2,49 @@
 
 **Date:** 30 Nov 2026 · **Deployed:** `876a3c1` on staging · **Provider credentials on staging:** none (checked by name in Hostinger)
 
-## Checklist (updated 30 Nov 2026, deployed `4c6459e`)
+## Checklist (updated 30 Nov 2026 16:00 UTC, deployed `30809c4`)
 
 | Integration | Status | Evidence / next step |
 |---|---|---|
-| Inbound lead webhook | ✅ Connected and verified (built in) | Live (Phase 6); bad token → 404 re-checked |
+| Inbound lead webhook | ✅ Connected and verified (built in) | Live (Phase 6) |
 | CSV import / export | ✅ Connected and verified (built in) | Live (Phase 6) |
-| Outbound webhooks | ⏳ **Credentials required** (`OUTBOUND_WEBHOOK_SECRET`) | Unsigned sending removed. Live: receiver answers 503 without a secret. **Next:** you add the secret, then a signed self-test must pass |
-| Anthropic Claude | ⏳ **Credentials required**, **first provider** | Implementation checked against the current API reference (model, fallbacks beta, effort, refusal handling). **Next:** `ANTHROPIC_API_KEY` |
-| Razorpay | ⏳ Credentials required | After Anthropic |
+| Outbound webhooks | ✅ **Connected and verified** | Live signed self-test passed 15:54 UTC; 6 live signature tests passed (below) |
+| Anthropic Claude | ✅ **Connected and verified** | Live Models API lookup passed 15:57 UTC: key valid, `claude-opus-5-5` (Claude Opus 5.5) available, no tokens billed |
+| Razorpay (test mode) | ⏳ **Credentials required: next** | Test-mode keys + webhook secret |
 | Email (Resend) | ⏳ Credentials required | Needs domain DNS (your approval) |
 | Meta Ads | ⏳ Credentials required | — |
-| Google Ads | ⏳ Credentials required | Basic-access review takes days; start early |
+| Google Ads | ⏳ Credentials required | Basic-access review takes days |
 | WhatsApp | ⏳ Credentials required | Meta business verification |
 | Voice (ElevenLabs) | ⏳ Credentials required | Legal review before real calls |
 | Google Analytics 4 | 🗓 Planned | Not built |
 
-**Connected via a live provider test: 0 of 7.** Implementation incomplete: none. Connection failed: none.
+**Connected via a live provider test: 1 of 7 credentialed providers (Anthropic)**, plus outbound webhook signing. Connection failed: none. Implementation incomplete: none.
+
+### Provider 1: Anthropic (live, 30 Nov 2026)
+| Check | Result |
+|---|---|
+| Staging variables | 7 present (names only): the original 5 untouched, plus `ANTHROPIC_API_KEY` and `OUTBOUND_WEBHOOK_SECRET`. The variable list was not replaced through the API |
+| App restart / health | Owner's Save and redeploy build completed; `/api/health` ok, db up |
+| Authentication | ✅ `GET /v1/models/claude-opus-5-5` → 200 |
+| Model available | ✅ Claude Opus 5.5 (`claude-opus-5-5`), the model the app uses |
+| Paid generation | None sent (metadata lookup only) |
+| Integration Center | ✅ **Connected**, last successful test recorded with timestamp |
+| Secret exposure | ✅ Key not in page HTML, results, logs or audit entries (only pass/fail + plain-language detail are stored) |
+| Stale-credential detection (live, safe) | ✅ The stored fingerprint on the **test workspace's** status row was changed to simulate a rotated key (real key untouched) → card showed "Not verified · Credentials changed since the last test" → a re-test restored Connected |
+| Error handling | 401 / 403 / 404 (model unavailable) / 429 / 529 / network mapped to plain language (unit tests; the real 401 response was seen earlier with a fake key) |
+
+### Outbound webhook signing (live, 30 Nov 2026)
+| Test against `/api/webhooks/outbound-verify` | Result |
+|---|---|
+| Valid signature | ✅ 200 `verified: true` |
+| Payload tampered after signing | ✅ 401 `bad_signature` |
+| Wrong secret | ✅ 401 `bad_signature` |
+| Timestamp 10 minutes old (validly signed) | ✅ 401 `expired` |
+| No signature headers (unsigned) | ✅ 401 `missing_headers` |
+| Malformed timestamp | ✅ 401 `bad_timestamp` |
+| App's own signed send (Send test webhook) | ✅ "Signed sample verified by the built-in receiver (HTTP 200)" |
+| Unsigned sending possible? | ❌ No: `sendWebhook` refuses without a 32+ character secret (unit tests) |
+| Secret in any response / page | ✅ Never |
 
 ### Scheduler (verified live)
 - **Daily re-check:** `integrations.verify` ran on staging at 15:15:04 UTC on 30 Nov, succeeded in 179 ms and was recorded in `agency.job_runs`. The result was empty because nothing is configured yet.
