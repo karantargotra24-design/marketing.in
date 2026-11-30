@@ -2,7 +2,7 @@
 import { ActionForm, Modal, SubmitButton } from "@/ui/forms";
 import { Field } from "@/ui/kit";
 import { Plus } from "lucide-react";
-import { addClientLoginAction, addCustomFieldAction, createClientAction, updateClientAction } from "./actions";
+import { addClientLoginAction, addCustomFieldAction, createClientAction, saveAdAccountsAction, syncAdsNowAction, updateClientAction } from "./actions";
 import type { Client } from "@/db/crm";
 
 export function NewClientModal({ defaultOpen }: { defaultOpen?: boolean }) {
@@ -72,5 +72,20 @@ export function ClientEditForm({ c }: { c: Client }) {
       <Field label="Notes (shared with AI agents as context)" className="sm:col-span-2"><textarea name="notes" rows={3} maxLength={4000} defaultValue={c.notes ?? ""} className="input" placeholder="Offers, USPs, service area, sales team timings…" /></Field>
       <div className="flex justify-end sm:col-span-2"><SubmitButton>Save changes</SubmitButton></div>
     </ActionForm>
+  );
+}
+
+export function AdAccountsForm({ c }: { c: { id: string; meta_ad_account_id: string | null; google_ads_customer_id: string | null; portal_requires_subscription: boolean } }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <ActionForm action={saveAdAccountsAction} className="flex flex-col gap-3">
+        <input type="hidden" name="id" value={c.id} />
+        <Field label="Meta ad account ID"><input name="meta_ad_account_id" defaultValue={c.meta_ad_account_id ?? ""} placeholder="act_1234567890" className="input" /></Field>
+        <Field label="Google Ads customer ID"><input name="google_ads_customer_id" defaultValue={c.google_ads_customer_id ?? ""} placeholder="123-456-7890" className="input" /></Field>
+        <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" name="portal_requires_subscription" defaultChecked={c.portal_requires_subscription} className="accent-[var(--accent)]" />Portal needs an active subscription</label>
+        <div className="flex justify-end"><SubmitButton size="sm" variant="secondary">Save</SubmitButton></div>
+      </ActionForm>
+      <ActionForm action={syncAdsNowAction}><input type="hidden" name="id" value={c.id} /><SubmitButton size="sm" pendingText="Syncing…">Sync ads now (30 days)</SubmitButton></ActionForm>
+    </div>
   );
 }

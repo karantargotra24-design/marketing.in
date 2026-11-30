@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { asUser } from "@/db/sql";
 import { loadReport } from "@/db/report";
+import { portalAllowed } from "@/db/portalAccess";
 import { isStaff, requireUser } from "@/services/auth";
 import { ReportView } from "@/ui/ReportView";
 import { PrintButton } from "@/ui/PrintButton";
@@ -12,6 +13,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   if (isStaff(u)) redirect("/dashboard");
   const days = [7, 30, 90].includes(Number((await searchParams).days)) ? Number((await searchParams).days) : 30;
   const clientId = u.clientIds[0];
+  const gate = clientId ? await asUser(u.userId, (tx) => portalAllowed(tx, clientId)) : true;
+  if (!gate) return <Card><EmptyState title="Your subscription needs attention" description="Reports are paused until your retainer subscription is active. Open Billing to complete payment, or contact your agency." action={<a href="/portal/billing" className="underline">Go to billing</a>} /></Card>;
   const d = clientId ? await asUser(u.userId, (tx) => loadReport(tx, clientId, days, false)) : null;
   if (!d) return <Card><EmptyState title="No workspace linked" description="Ask your agency to link this login to your business." /></Card>;
   return (

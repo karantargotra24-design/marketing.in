@@ -7,8 +7,13 @@ export function readServerEnv(env: Record<string, string | undefined> = process.
   const missing: string[] = [];
   if (!env.DATABASE_URL) missing.push("DATABASE_URL");
   if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) missing.push("SESSION_SECRET (32+ characters)");
-  if (missing.length) return { ok: false, missing };
   const appUrl = env.APP_URL ?? "http://localhost:3000";
+  if (env.NODE_ENV === "production" && env.ALLOW_INSECURE_LOCAL !== "1") {
+    // Refuse to run production with development defaults.
+    if (env.SESSION_SECRET && /local-dev|change-me|example/i.test(env.SESSION_SECRET)) missing.push("SESSION_SECRET (development value used in production)");
+    if (!appUrl.startsWith("https://")) missing.push("APP_URL (must be https:// in production)");
+  }
+  if (missing.length) return { ok: false, missing };
   return { ok: true, env: { databaseUrl: env.DATABASE_URL!, sessionSecret: env.SESSION_SECRET!, appUrl, secureCookies: appUrl.startsWith("https://") } };
 }
 

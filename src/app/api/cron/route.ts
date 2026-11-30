@@ -1,13 +1,22 @@
 import crypto from "node:crypto";
+import { asSystem } from "@/db/sql";
+import { runJob } from "@/lib/log";
 import { runScheduledChecks } from "@/services/automationEngine";
+import { syncAllAds } from "@/services/adsSync";
 
-/** Scheduler hook: call every 15 min with `Authorization: Bearer $CRON_SECRET` (cron-job.org, Hostinger cron, Netlify scheduled fn). */
+/**
+ * Scheduler hook: POST every 15 min with `Authorization: Bearer $CRON_SECRET`.
+ * Runs automation checks every call; ad sync at most every 6 hours. Each job is recorded in agency.job_runs.
+ */
 export async function POST(req: Request) {
   const secret = process.env.CRON_SECRET;
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!secret || secret.length < 16 || given.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret)))
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   const started = Date.now();
-  const r = await runScheduledChecks();
-  return Response.json({ ok: true, ...r, ms: Date.now() - started });
+  const automations = await runJob("automations.scheduled", runScheduledChecks);
+  const [last] = await asSystem((tx) => tx<{ at: Date | null }[]>`select max(created_at) as at from agency.job_runs where job = 'ads.sync' and status = 'success'`);
+  const ads = !last?.at || Date.now() - new Date(last.at).getTime() > 6 * 3600e3 ? await runJob("ads.sync", syncAllAds) : { skipped: "ran in the last 6h" };
+  await asSystem((tx) => tx`delete from agency.sessions where expires_at < now()`);
+  return Response.json({ ok: true, automations, ads, ms: Date.now() - started });
 }

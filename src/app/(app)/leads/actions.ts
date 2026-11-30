@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { asUser } from "@/db/sql";
-import { deleteLead, insertLead, insertTask, rescoreLead, updateLead, type CustomField } from "@/db/crm";
+import { addActivity, deleteLead, insertLead, insertTask, rescoreLead, updateLead, type CustomField } from "@/db/crm";
 import { audit } from "@/db/audit";
 import { requireStaff } from "@/services/auth";
 import { addNote, changeStage, createLead, logCall } from "@/services/leads";
@@ -12,6 +12,9 @@ import { callSchema, fd2obj, leadSchema, taskSchema } from "@/services/schemas";
 import { qualifyLeadWithAi } from "@/services/aiService";
 import { LEAD_ALIASES, mapHeaders, normaliseSource, parseCsv, toNumber } from "@/services/csv";
 import { fail, ok, type ActionState } from "@/lib/actionState";
+import { rateLimit } from "@/lib/rateLimit";
+import { sendEmail as sendEmailSvc, sendWhatsApp as sendWhatsAppSvc } from "@/services/messaging";
+import { startAiCall } from "@/services/voice";
 
 const uuid = z.string().uuid();
 
@@ -146,4 +149,61 @@ export async function importLeadsAction(_: ActionState, fd: FormData): Promise<A
   // Bulk imports deliberately do NOT fire lead.created automations (avoids mass WhatsApp/email to old contacts).
   revalidatePath("/leads");
   return created ? ok(`Imported ${created} lead${created === 1 ? "" : "s"}.${errors.length ? ` Skipped ${errors.length}: ${errors.slice(0, 3).join("; ")}` : ""}`) : fail(`Nothing imported. ${errors.slice(0, 3).join("; ")}`);
+}
+
+// ---------- Phase 2: messaging, consent, AI calls ----------
+
+export async function sendWhatsAppAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireStaff();
+  const id = uuid.parse(fd.get("id"));
+  const kind = fd.get("kind") === "text" ? "text" : "template";
+  if (!rateLimit(`wa:${u.userId}`, 30, 60_000).ok) return fail("Too many messages, wait a minute");
+  const msg = kind === "text"
+    ? { kind: "text" as const, text: String(fd.get("text") ?? "").trim().slice(0, 4096) }
+    : { kind: "template" as const, template: String(fd.get("template") ?? "").trim().slice(0, 120), language: String(fd.get("language") ?? "en").trim().slice(0, 10) };
+  if ((msg.kind === "text" && !msg.text) || (msg.kind === "template" && !/^[a-z0-9_]{1,120}$/.test(msg.template))) return fail(msg.kind === "text" ? "Write a message" : "Template name: lowercase letters, numbers, underscores");
+  const r = await sendWhatsAppSvc(id, msg, { triggeredBy: "user", userId: u.userId });
+  revalidatePath(`/leads/${id}`);
+  return r.status === "ok" ? ok(r.detail) : fail(r.detail);
+}
+
+export async function sendEmailAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireStaff();
+  const id = uuid.parse(fd.get("id"));
+  const subject = String(fd.get("subject") ?? "").trim().slice(0, 200), body = String(fd.get("body") ?? "").trim().slice(0, 4000);
+  if (!subject || !body) return fail("Subject and message are required");
+  if (!rateLimit(`em:${u.userId}`, 30, 60_000).ok) return fail("Too many emails, wait a minute");
+  const r = await sendEmailSvc(id, subject, body, { triggeredBy: "user", userId: u.userId });
+  revalidatePath(`/leads/${id}`);
+  return r.status === "ok" ? ok(r.detail) : fail(r.detail);
+}
+
+export async function setConsentAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireStaff();
+  const id = uuid.parse(fd.get("id"));
+  const wa = fd.get("whatsapp_opt_in") === "on", call = fd.get("call_consent") === "on";
+  const source = String(fd.get("source") ?? "").trim().slice(0, 120);
+  const res = await asUser(u.userId, async (tx) => {
+    const [l] = await tx<{ client_id: string; whatsapp_opt_in: boolean; call_consent: boolean }[]>`select client_id, whatsapp_opt_in, call_consent from agency.leads where id = ${id}`;
+    if (!l) throw new Error("Lead not found");
+    if (((wa && !l.whatsapp_opt_in) || (call && !l.call_consent)) && !source) throw new Error("NEED_SOURCE");
+    await tx`update agency.leads set whatsapp_opt_in = ${wa}, call_consent = ${call},
+      whatsapp_opt_in_source = ${wa && !l.whatsapp_opt_in ? source : tx`whatsapp_opt_in_source`}, whatsapp_opted_out_at = ${wa ? null : tx`whatsapp_opted_out_at`} where id = ${id}`;
+    await addActivity(tx, { agencyId: u.agencyId, clientId: l.client_id, leadId: id, type: "system", userId: u.userId,
+      body: `Consent updated: WhatsApp ${wa ? "opted in" : "not opted in"}, calls ${call ? "allowed" : "not allowed"}${source ? ` (source: ${source})` : ""}` });
+    await audit(tx, u, "lead.consent", "lead", id, { whatsapp: wa, call, source });
+  }).catch((e) => { if (e instanceof Error && e.message === "NEED_SOURCE") return "NEED_SOURCE"; throw e; });
+  if (res === "NEED_SOURCE") return fail("Record where consent came from (e.g. 'form checkbox 29 Nov', 'verbal on call')");
+  revalidatePath(`/leads/${id}`);
+  return ok("Consent saved");
+}
+
+export async function startAiCallAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireStaff();
+  const id = uuid.parse(fd.get("id")), agentId = uuid.safeParse(fd.get("voiceAgentId"));
+  if (!agentId.success) return fail("Choose a voice agent");
+  if (!rateLimit(`call:${u.userId}`, 10, 60_000).ok) return fail("Too many calls, wait a minute");
+  const r = await startAiCall(id, agentId.data, u.userId);
+  revalidatePath(`/leads/${id}`);
+  return r.ok ? ok(r.detail) : fail(r.detail);
 }

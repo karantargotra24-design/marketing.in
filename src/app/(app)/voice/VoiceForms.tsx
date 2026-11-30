@@ -5,7 +5,7 @@ import { Field } from "@/ui/kit";
 import { saveVoiceAgentAction } from "./actions";
 
 export type VoiceAgent = { id: string; client_id: string; name: string; purpose: string; languages: string[]; greeting: string; script: string;
-  qualification_questions: string[]; knowledge: string | null; handoff_rule: string | null; status: string };
+  qualification_questions: string[]; knowledge: string | null; handoff_rule: string | null; status: string; provider_agent_id: string | null };
 const LANGS = [["en", "English"], ["hi", "Hindi"], ["pa", "Punjabi"], ["ur", "Urdu"], ["dgo", "Dogri"], ["ks", "Kashmiri"]];
 export const PURPOSES: Record<string, string> = { lead_qualification: "Lead qualification", follow_up: "Follow-up", appointment_booking: "Appointment / test-drive booking",
   payment_reminder: "Payment reminder", feedback: "Feedback / NPS", support: "Customer support" };
@@ -28,6 +28,7 @@ export function VoiceAgentModal({ clients, agent }: { clients: { id: string; nam
           <Field label="Qualification questions (one per line)" className="sm:col-span-2"><textarea name="questions" rows={4} defaultValue={agent?.qualification_questions.join("\n")} className="input" placeholder={"Which model and variant?\nPurchase timeline?\nExchange vehicle?\nFinance or full payment?"} /></Field>
           <Field label="Call flow / script" className="sm:col-span-2"><textarea name="script" rows={4} defaultValue={agent?.script} className="input" placeholder="Confirm interest → ask questions → offer test drive slot → confirm on WhatsApp" /></Field>
           <Field label="Knowledge (offers, prices, FAQs)" className="sm:col-span-2"><textarea name="knowledge" rows={3} defaultValue={agent?.knowledge ?? ""} className="input" /></Field>
+          <Field label="ElevenLabs agent ID (for live calls)" className="sm:col-span-2" hint="Create the agent in ElevenLabs with this script, then paste its ID. Leave empty until approved."><input name="provider_agent_id" defaultValue={agent?.provider_agent_id ?? ""} className="input" placeholder="agent_…" /></Field>
           <Field label="Hand over to a human when…" className="sm:col-span-2"><input name="handoff_rule" defaultValue={agent?.handoff_rule ?? ""} className="input" placeholder="Customer asks for final on-road price or is angry" /></Field>
           <div className="flex justify-end sm:col-span-2"><SubmitButton>Save</SubmitButton></div>
         </ActionForm>

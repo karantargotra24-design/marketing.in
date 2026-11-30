@@ -10,7 +10,8 @@ import { formatINR, formatINRCompact, relativeTime } from "@/lib/format";
 import { Badge, Card, CardHeader, EmptyState, LinkButton, PageHeader, ScoreBadge, SOURCE_LABELS, StageBadge, Stat, Tabs } from "@/ui/kit";
 import { BarList, Funnel, TrendChart } from "@/ui/charts";
 import { ConfirmSubmit, CopyButton } from "@/ui/forms";
-import { ClientEditForm, ClientLoginModal, CustomFieldForm } from "../ClientForms";
+import { AdAccountsForm, ClientEditForm, ClientLoginModal, CustomFieldForm } from "../ClientForms";
+import { formatDateTime } from "@/lib/format";
 import { removeCustomFieldAction, rotateWebhookAction } from "../actions";
 
 export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
@@ -71,7 +72,11 @@ async function Settings({ clientId, c, stages, isOwner, agencyId }: { clientId: 
     const [t] = await tx<{ lead_webhook_token: string }[]>`select lead_webhook_token from agency.clients where id = ${clientId} and agency_id = ${agencyId}`;
     const logins = await tx<{ id: string; full_name: string; email: string | null; active: boolean }[]>`
       select p.id, p.full_name, p.email, p.active from agency.client_users cu join agency.profiles p on p.id = cu.user_id where cu.client_id = ${clientId} and cu.agency_id = ${agencyId}`;
-    return { token: t?.lead_webhook_token, logins };
+    const [ads] = await tx<{ meta_ad_account_id: string | null; google_ads_customer_id: string | null; portal_requires_subscription: boolean }[]>`
+      select meta_ad_account_id, google_ads_customer_id, portal_requires_subscription from agency.clients where id = ${clientId} and agency_id = ${agencyId}`;
+    const syncs = await tx<{ provider: string; status: string; rows: number; error: string | null; started_at: Date }[]>`
+      select provider, status, rows, error, started_at from agency.sync_runs where client_id = ${clientId} order by started_at desc limit 5`;
+    return { token: t?.lead_webhook_token, logins, ads, syncs };
   });
   const url = `${appUrl}/api/webhooks/leads/${extra.token}`;
   const sample = `curl -X POST ${url} \\\n  -H "content-type: application/json" \\\n  -d '{"name":"Rahul Sharma","phone":"9876543210","source":"website","interest":"Creta SX","city":"Jammu"}'`;
@@ -103,6 +108,12 @@ async function Settings({ clientId, c, stages, isOwner, agencyId }: { clientId: 
             </div>
             <p className="text-muted">Fields: name (required), phone, email, city, source, interest, budget, plus any custom field key. Limited to 60 requests/min.</p>
           </div>
+        </Card>
+        <Card>
+          <CardHeader title="Ad accounts & sync" description="Live Meta / Google Ads data. CSV import still works as a fallback." />
+          <div className="p-5"><AdAccountsForm c={{ id: clientId, ...extra.ads }} /></div>
+          {extra.syncs.length > 0 && <ul className="divide-y divide-line border-t border-line text-[12.5px]">{extra.syncs.map((r, i) => (
+            <li key={i} className="px-5 py-2"><Badge tone={r.status === "success" ? "good" : r.status === "failed" ? "bad" : "warn"}>{r.provider} · {r.status}</Badge> <span className="text-muted">{formatDateTime(r.started_at)}{r.rows ? ` · ${r.rows} rows` : ""}</span>{r.error && <p className="mt-0.5 text-faint">{r.error}</p>}</li>))}</ul>}
         </Card>
         <Card>
           <CardHeader title="Pipeline stages" />

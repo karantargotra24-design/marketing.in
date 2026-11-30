@@ -1,7 +1,7 @@
 "use client";
 import { ActionForm, Modal, SubmitButton } from "@/ui/forms";
 import { Field } from "@/ui/kit";
-import { addMemberAction, updateAgencyAction } from "./actions";
+import { addMemberAction, changePasswordAction, updateAgencyAction } from "./actions";
 
 export function AgencyForm({ brand, footer }: { brand: string; footer: string }) {
   return (
@@ -24,5 +24,16 @@ export function AddMemberModal() {
         </ActionForm>
       )}
     </Modal>
+  );
+}
+
+export function PasswordForm() {
+  return (
+    <ActionForm action={changePasswordAction} resetOnSuccess className="grid gap-3">
+      <Field label="Current password"><input name="current" type="password" required autoComplete="current-password" className="input" /></Field>
+      <Field label="New password" hint="12+ characters. Other devices are signed out."><input name="next" type="password" required minLength={12} autoComplete="new-password" className="input" /></Field>
+      <Field label="Confirm new password"><input name="confirm" type="password" required autoComplete="new-password" className="input" /></Field>
+      <div className="flex justify-end"><SubmitButton>Change password</SubmitButton></div>
+    </ActionForm>
   );
 }

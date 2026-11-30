@@ -1,0 +1,87 @@
+{
+  "at": "2026-11-29T14:01:31.102Z",
+  "base": "http://localhost:3000",
+  "note": "Provider webhooks are simulated with local test secrets; no live provider was contacted.",
+  "results": [
+    {
+      "name": "CSP uses a per-request nonce (no unsafe-inline scripts)",
+      "ok": true,
+      "ms": 40
+    },
+    {
+      "name": "owner logs in",
+      "ok": true,
+      "ms": 369
+    },
+    {
+      "name": "WhatsApp webhook: verify handshake + rejects bad signatures",
+      "ok": true,
+      "ms": 26
+    },
+    {
+      "name": "signed inbound WhatsApp attaches to the lead, opens the 24h window, records opt-in",
+      "ok": true,
+      "ms": 280
+    },
+    {
+      "name": "free-text reply is attempted and honestly logged as skipped (no WhatsApp API key)",
+      "ok": true,
+      "ms": 412
+    },
+    {
+      "name": "STOP keyword opts the contact out",
+      "ok": true,
+      "ms": 435
+    },
+    {
+      "name": "delivery status webhook moves forward only",
+      "ok": true,
+      "ms": 28
+    },
+    {
+      "name": "consent requires a source",
+      "ok": true,
+      "ms": 328
+    },
+    {
+      "name": "Resend webhook: bounce updates log and unsubscribes",
+      "ok": true,
+      "ms": 23
+    },
+    {
+      "name": "ElevenLabs post-call webhook stores transcript and creates a human hand-off task",
+      "ok": true,
+      "ms": 24
+    },
+    {
+      "name": "billing: plan + draft invoice, Razorpay webhook marks paid once (idempotent)",
+      "ok": true,
+      "ms": 1382
+    },
+    {
+      "name": "client portal: billing visible; access gated by subscription when required",
+      "ok": true,
+      "ms": 2330
+    },
+    {
+      "name": "member changes password; other sessions are revoked; new password works",
+      "ok": true,
+      "ms": 2304
+    },
+    {
+      "name": "scheduler records job runs; health endpoint reports details only with token",
+      "ok": true,
+      "ms": 421
+    },
+    {
+      "name": "integrations page shows webhook URLs and honest status",
+      "ok": true,
+      "ms": 631
+    },
+    {
+      "name": "no uncaught errors or CSP violations",
+      "ok": true,
+      "ms": 1
+    }
+  ]
+}

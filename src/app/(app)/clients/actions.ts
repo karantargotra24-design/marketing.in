@@ -93,3 +93,32 @@ export async function addClientLoginAction(_: ActionState, fd: FormData): Promis
   revalidatePath(`/clients/${clientId}`);
   return ok("Client login created. Share the email and temporary password securely.");
 }
+
+const adsSchema = z.object({
+  meta_ad_account_id: z.string().trim().transform((v) => (v ? (v.startsWith("act_") ? v : `act_${v}`) : null)).refine((v) => !v || /^act_[0-9]{5,20}$/.test(v), "Meta ad account: act_ followed by digits"),
+  google_ads_customer_id: z.string().trim().transform((v) => v.replace(/-/g, "") || null).refine((v) => !v || /^[0-9]{10}$/.test(v), "Google Ads customer ID: 10 digits (123-456-7890)"),
+  portal_requires_subscription: z.string().optional().transform((v) => v === "on"),
+});
+export async function saveAdAccountsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireStaff();
+  const id = z.string().uuid().parse(fd.get("id"));
+  const p = adsSchema.safeParse(Object.fromEntries(fd.entries()));
+  if (!p.success) return fail(p.error.issues[0].message);
+  await asUser(u.userId, async (tx) => { await tx`update agency.clients set ${tx(p.data)} where id = ${id}`; await audit(tx, u, "client.integrations", "client", id, p.data); });
+  revalidatePath(`/clients/${id}`);
+  return ok("Saved");
+}
+export async function syncAdsNowAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireStaff();
+  const id = z.string().uuid().parse(fd.get("id"));
+  const { rateLimit } = await import("@/lib/rateLimit");
+  if (!rateLimit(`sync:${id}`, 3, 10 * 60_000).ok) return fail("Synced recently, try again in a few minutes");
+  const owned = await asUser(u.userId, async (tx) => (await tx`select 1 from agency.clients where id = ${id}`).length > 0);
+  if (!owned) return fail("Client not found");
+  const { syncClientAds } = await import("@/services/adsSync");
+  const r = await syncClientAds(id, 30);
+  revalidatePath(`/clients/${id}`); revalidatePath("/marketing");
+  if (!r.length) return fail("Add a Meta ad account or Google Ads customer ID first");
+  const msg = r.map((x) => `${x.provider}: ${x.status}${x.rows ? ` (${x.rows} rows)` : ""}${x.error ? ` – ${x.error}` : ""}`).join(" · ");
+  return r.every((x) => x.status === "success") ? ok(msg) : fail(msg);
+}

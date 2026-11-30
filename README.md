@@ -2,7 +2,7 @@
 
 One platform for the agency, the team and every client: multi-client CRM, lead scoring, pipeline boards, AI agents, voice-agent design and call log, campaign analytics, content approvals, an automation studio, an honest integration center, and white-label client reports.
 
-- **Report:** [docs/GROWTH_OS_REPORT.md](docs/GROWTH_OS_REPORT.md)
+- **Reports:** [Phase 1 build](docs/GROWTH_OS_REPORT.md) · [Phase 2 production readiness](docs/PHASE2_PRODUCTION_REPORT.md)
 - **Deploy:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - **Screenshots:** [docs/screenshots](docs/screenshots)
 
@@ -22,6 +22,8 @@ One platform for the agency, the team and every client: multi-client CRM, lead s
 | `npm run dev` / `build` / `start` | Develop / production build / serve |
 | `npm test` | Unit tests |
 | `npm run test:rls` | Database tenant-isolation tests (rolled back) |
+| `npm run test:e2e:phase2` | Signed-webhook / billing / security e2e (needs `DATABASE_URL` + test secrets in `.env.local`) |
+| `scripts/backup.sh` | Daily logical backup with integrity check (see docs/DEPLOYMENT.md) |
 | `npm run test:e2e` | Browser end-to-end test (needs `BASE_URL`, `OWNER_EMAIL`, `OWNER_PASSWORD`; creates "(test)" records) |
 | `npm run lint` / `typecheck` | Code checks |
 

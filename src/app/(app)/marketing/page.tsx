@@ -61,7 +61,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
             <thead><tr><th>Campaign</th><th>Platform</th><th>Status</th><th className="text-right">Spend</th><th className="text-right">Impr.</th><th className="text-right">CTR</th><th className="text-right">Leads</th><th className="text-right">CPL</th><th className="text-right">ROAS</th><th /></tr></thead>
             <tbody>{d.camps.map((c) => { const kk = campaignKpis(c); return (
               <tr key={c.id}>
-                <td className="max-w-[280px]"><p className="truncate font-medium">{c.name}</p><p className="text-[12px] text-muted">{c.client_name}{c.objective ? ` · ${c.objective}` : ""}</p></td>
+                <td className="max-w-[280px]"><a href={`/marketing/${c.id}`} className="block truncate font-medium hover:underline">{c.name}</a><p className="text-[12px] text-muted">{c.client_name}{c.objective ? ` · ${c.objective}` : ""}</p></td>
                 <td><Badge>{c.platform}</Badge></td>
                 <td><form action={setCampaignStatusAction}><input type="hidden" name="id" value={c.id} /><AutoSubmitSelect name="status" defaultValue={c.status} aria-label="Status" className="input h-8 w-[100px] text-[12.5px]"><option value="active">Active</option><option value="paused">Paused</option><option value="ended">Ended</option><option value="draft">Draft</option></AutoSubmitSelect></form></td>
                 <td className="num text-right">{formatINR(c.spend)}</td><td className="num text-right">{formatNum(c.impressions)}</td><td className="num text-right">{formatPct(kk.ctr, 2)}</td>

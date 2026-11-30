@@ -29,9 +29,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { label: "Intelligence", items: [{ href: "/ai", label: "AI Center", icon: "ai" }, { href: "/voice", label: "Voice & calls", icon: "voice" }] },
     { label: "Marketing", items: [{ href: "/marketing", label: "Campaigns", icon: "campaigns" }, { href: "/content", label: "Content calendar", icon: "calendar" }] },
     { label: "Operations", items: [{ href: "/automations", label: "Automations", icon: "automations" }, { href: "/reports", label: "Reports", icon: "reports" }] },
-    { label: "Admin", items: [{ href: "/integrations", label: "Integrations", icon: "integrations" }, { href: "/settings", label: "Settings", icon: "settings" }] },
+    { label: "Admin", items: [{ href: "/integrations", label: "Integrations", icon: "integrations" }, { href: "/billing", label: "Billing", icon: "billing" }, { href: "/settings", label: "Settings", icon: "settings" }] },
   ] : [
-    { label: "Your workspace", items: [{ href: "/portal", label: "Overview", icon: "portal" }, { href: "/portal/content", label: "Content approvals", icon: "calendar" }] },
+    { label: "Your workspace", items: [{ href: "/portal", label: "Overview", icon: "portal" }, { href: "/portal/content", label: "Content approvals", icon: "calendar" }, { href: "/portal/billing", label: "Billing", icon: "billing" }] },
   ];
 
   return (

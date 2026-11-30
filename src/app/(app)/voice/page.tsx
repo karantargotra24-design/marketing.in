@@ -9,6 +9,7 @@ import { BarList } from "@/ui/charts";
 import { ConfirmSubmit } from "@/ui/forms";
 import { PURPOSES, VoiceAgentModal, type VoiceAgent } from "./VoiceForms";
 import { deleteVoiceAgentAction } from "./actions";
+import { voiceConfigured } from "@/services/voice";
 
 export const metadata = { title: "Voice & calls" };
 
@@ -27,7 +28,8 @@ export default async function VoicePage() {
     <>
       <PageHeader title="Voice agents & call log" description="Design AI calling agents per client and track every call outcome against the lead."
         actions={clientOpts.length ? <VoiceAgentModal clients={clientOpts} /> : undefined} />
-      <div className="mb-4"><Notice tone="warn"><strong>Live AI calling requires a telephony provider + voice AI subscription</strong> (e.g. Exotel/Plivo with a DLT-registered number, plus a voice model). Until connected, agents are designed and approved here and calls are logged by the team from each lead. Nothing here dials automatically.</Notice></div>
+      <div className="mb-4">{voiceConfigured() ? <Notice tone="info">ElevenLabs connected. AI calls start only from a lead, with recorded consent, an agent marked Ready and within calling hours ({process.env.VOICE_CALL_HOURS || "10-19"} IST).</Notice>
+        : <Notice tone="warn"><strong>Live AI calling requires an external subscription:</strong> ElevenLabs Agents + a Twilio/SIP number (Indian numbers need DLT registration). Until connected, design and approve agents here and log calls from each lead. Nothing dials automatically.</Notice>}</div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Calls logged (latest 100)" value={d.calls.length} />
         <Stat label="Connect rate" value={d.calls.length ? formatPct(done / d.calls.length, 0) : "—"} sub={`${done} connected`} />

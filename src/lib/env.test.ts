@@ -15,4 +15,10 @@ describe("readServerEnv", () => {
     const r = readServerEnv({ DATABASE_URL: "postgres://x", SESSION_SECRET: "x".repeat(32), APP_URL: "https://os.scapemedia.in" });
     expect(r.ok && r.env.secureCookies).toBe(true);
   });
+
+  it("refuses development values in production", () => {
+    const r = readServerEnv({ NODE_ENV: "production", DATABASE_URL: "postgres://x", SESSION_SECRET: "local-dev-only-change-me-0123456789abcdef", APP_URL: "http://x" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.missing.join()).toMatch(/development value.*APP_URL/);
+  });
 });

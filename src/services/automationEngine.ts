@@ -2,7 +2,8 @@ import "server-only";
 import { asSystem, type Tx } from "@/db/sql";
 import { addActivity, rescoreLead, insertTask } from "@/db/crm";
 import { matches, pickRoundRobin, type Action, type Condition, type Facts, type Trigger } from "./automationRules";
-import { sendEmail, sendWebhook, sendWhatsAppTemplate, type SendResult } from "@/integrations/channels";
+import { sendWebhook } from "@/integrations/channels";
+import { sendEmail, sendWhatsApp } from "./messaging";
 import { qualifyLeadWithAi } from "./aiService";
 
 export type AutomationEvent = {
@@ -157,15 +158,13 @@ async function executeAction(tx: Tx, ev: AutomationEvent, lead: LeadFacts | null
     }
     case "send_whatsapp": {
       const l = needLead();
-      const r: SendResult = await sendWhatsAppTemplate(l.phone, action.template, action.language);
-      if (r.status === "ok") await addActivity(tx, { agencyId: ev.agencyId, clientId: l.client_id, leadId: l.id, type: "whatsapp", body: `WhatsApp template "${action.template}" sent`, actorType: "system" });
-      return r;
+      const r = await sendWhatsApp(l.id, { kind: "template", template: action.template, language: action.language }, { triggeredBy: "automation" });
+      return { status: r.status, detail: r.detail };
     }
     case "send_email": {
       const l = needLead();
-      const r = await sendEmail(l.email, action.subject, action.body.replaceAll("{{name}}", l.name));
-      if (r.status === "ok") await addActivity(tx, { agencyId: ev.agencyId, clientId: l.client_id, leadId: l.id, type: "email", body: `Email sent: ${action.subject}`, actorType: "system" });
-      return r;
+      const r = await sendEmail(l.id, action.subject, action.body, { triggeredBy: "automation" });
+      return { status: r.status, detail: r.detail };
     }
     case "ai_qualify": {
       const l = needLead();

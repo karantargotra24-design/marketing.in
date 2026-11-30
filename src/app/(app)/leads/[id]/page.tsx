@@ -9,6 +9,12 @@ import { Avatar, Badge, Card, CardHeader, PageHeader, ScoreBadge, SOURCE_LABELS,
 import { ConfirmSubmit } from "@/ui/forms";
 import { deleteLeadAction, moveStageAction } from "../actions";
 import { AddTaskForm, AiQualifyButton, Composer, LeadEditForm, LogCallModal } from "./LeadPanels";
+import { Engage, type Msg } from "./Engage";
+import { emailConfigured, whatsappConfigured } from "@/services/messaging";
+import { voiceConfigured } from "@/services/voice";
+import { nowMs } from "@/lib/clock";
+
+type Consent = { whatsapp_opt_in: boolean; whatsapp_opt_in_source: string | null; whatsapp_opted_out_at: string | null; last_inbound_whatsapp_at: string | null; email_opted_out_at: string | null; call_consent: boolean };
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const u = await requireStaff();
@@ -18,7 +24,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     const lead = await getLead(tx, id);
     if (!lead) return null;
     return { lead, client: await getClient(tx, lead.client_id), stages: await listStages(tx, lead.client_id), acts: await listActivities(tx, id),
-      calls: await listCalls(tx, { leadId: id }), tasks: await listTasks(tx, { leadId: id }), staff: await listStaff(tx) };
+      calls: await listCalls(tx, { leadId: id }), tasks: await listTasks(tx, { leadId: id }), staff: await listStaff(tx),
+      consent: (await tx<Consent[]>`select whatsapp_opt_in, whatsapp_opt_in_source, whatsapp_opted_out_at::text, last_inbound_whatsapp_at::text, email_opted_out_at::text, call_consent from agency.leads where id = ${id}`)[0],
+      messages: await tx<Msg[]>`select id, channel, direction, kind, template, body, status, error, created_at::text from agency.messages where lead_id = ${id} order by created_at desc limit 50`,
+      agents: await tx<{ id: string; name: string; status: string }[]>`select id, name, status from agency.voice_agents where client_id = ${lead.client_id} order by name` };
   });
   if (!d) notFound();
   const { lead, client, stages, acts, calls, tasks } = d;
@@ -70,6 +79,11 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </div>
 
         <aside className="flex flex-col gap-4">
+          <Card>
+            <CardHeader title="Engage" description="WhatsApp, email and AI calls with consent checks" />
+            <Engage leadId={lead.id} consent={d.consent} messages={d.messages} waReady={whatsappConfigured()} emailReady={emailConfigured()} voiceReady={voiceConfigured()} agents={d.agents} hasEmail={Boolean(lead.email)}
+              windowOpen={Boolean(d.consent.last_inbound_whatsapp_at && nowMs() - new Date(d.consent.last_inbound_whatsapp_at).getTime() < 24 * 3600e3)} />
+          </Card>
           <Card>
             <CardHeader title="Lead score" actions={<ScoreBadge score={lead.score} />} />
             <ul className="flex flex-col gap-1.5 px-5 py-4 text-[13px]">

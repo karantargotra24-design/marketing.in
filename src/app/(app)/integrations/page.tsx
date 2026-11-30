@@ -17,6 +17,7 @@ export default async function IntegrationsPage() {
     select provider, last_tested_at, last_test_ok, last_error from agency.integrations`);
   const byId = new Map(tests.map((t) => [t.provider, t]));
   const list = integrationCatalog();
+  const appUrl = process.env.APP_URL ?? "";
   const cats = [...new Set(list.map((i) => i.category))];
   return (
     <>
@@ -38,6 +39,7 @@ export default async function IntegrationsPage() {
                     <dl className="mt-3 grid grid-cols-[90px_1fr] gap-y-1 text-[12.5px]">
                       <dt className="text-faint">Used by</dt><dd>{i.usedBy}</dd>
                       {i.envVars.length > 0 && <><dt className="text-faint">Server vars</dt><dd className="flex flex-wrap gap-1">{i.envVars.map((v) => <code key={v} className="rounded bg-surface-2 px-1.5 py-0.5 text-[11.5px]">{v}</code>)}</dd></>}
+                      {i.webhook && <><dt className="text-faint">Webhook</dt><dd><code className="break-all rounded bg-surface-2 px-1.5 py-0.5 text-[11.5px]">{appUrl}{i.webhook}</code></dd></>}
                       <dt className="text-faint">Setup</dt><dd>{i.setup}{i.docs && <> <a href={i.docs} target="_blank" rel="noopener noreferrer" className="underline">Docs</a></>}</dd>
                       {t && <><dt className="text-faint">Last test</dt><dd className={t.last_test_ok ? "text-good" : "text-bad"}>{t.last_test_ok ? "Passed" : `Failed: ${t.last_error}`} · {formatDateTime(t.last_tested_at)}</dd></>}
                     </dl>

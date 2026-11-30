@@ -1,18 +1,40 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/api/webhooks", "/api/cron", "/api/health", "/_next", "/favicon"];
+const PUBLIC = ["/login", "/api/webhooks", "/api/cron", "/api/health", "/api/unsubscribe", "/_next", "/favicon"];
 
-/** Cheap gate: no session cookie → login. The real session check runs on the server for every page. */
+/** Per-request nonce CSP: only scripts Next.js renders with this nonce (and what they load) can run. */
+function csp(nonce: string) {
+  const dev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'", "base-uri 'self'", "frame-ancestors 'none'", "form-action 'self'", "object-src 'none'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'", // inline style attributes (chart widths); no user-controlled CSS
+    "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self'",
+    ...(dev ? [] : ["upgrade-insecure-requests"]),
+  ].join("; ");
+}
+
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (path === "/" || PUBLIC.some((p) => path.startsWith(p))) return NextResponse.next();
-  if (!request.cookies.get("sm_sid")) {
+  const isPublic = path === "/" || PUBLIC.some((p) => path.startsWith(p));
+  // Cheap gate: no session cookie → login. The real session check runs on the server for every page.
+  if (!isPublic && !request.cookies.get("sm_sid")) {
     if (path.startsWith("/api/")) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     const url = new URL("/login", request.url);
     url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }
-  return NextResponse.next(); // security headers are set for every route in next.config.ts
+  if (path.startsWith("/api/")) return NextResponse.next();
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const policy = csp(nonce);
+  const headers = new Headers(request.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("Content-Security-Policy", policy);
+  const res = NextResponse.next({ request: { headers } });
+  res.headers.set("Content-Security-Policy", policy);
+  return res;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+export const config = {
+  matcher: [{ source: "/((?!_next/static|_next/image|favicon.ico).*)", missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }] }],
+};
