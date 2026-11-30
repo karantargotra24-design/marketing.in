@@ -2,23 +2,38 @@
 
 **Date:** 30 Nov 2026 · **Deployed:** `876a3c1` on staging · **Provider credentials on staging:** none (checked by name in Hostinger)
 
-## Checklist
+## Checklist (updated 30 Nov 2026, deployed `4c6459e`)
 
-| Integration | Status now | Live provider test | Blocker / next step |
-|---|---|---|---|
-| Inbound lead webhook | ✅ Built in · working | Verified live (Phase 6); bad token → 404 re-checked today | — |
-| CSV import / export | ✅ Built in · working | Verified live (Phase 6) | — |
-| Outbound webhooks | ✅ Built in · working | **Verified live today:** sample delivered to a public HTTPS receiver (HTTP 200); private/localhost targets refused | Optional: set `OUTBOUND_WEBHOOK_SECRET` to sign payloads |
-| Anthropic Claude | ⏳ Credentials required | Real API rejected a fake key with a clear message (local) | **Next:** `ANTHROPIC_API_KEY` |
-| Razorpay | ⏳ Credentials required | Not run (no keys; sandbox can't reach the API) | Test-mode keys + webhook secret |
-| Email (Resend) | ⏳ Credentials required | Not run | Domain DNS (your approval) + key |
-| Meta Ads | ⏳ Credentials required | Not run | System-user token with `ads_read` |
-| Google Ads | ⏳ Credentials required | Real OAuth endpoint rejected a fake client with a clear message (local) | Developer token (Basic access) + OAuth |
-| WhatsApp | ⏳ Credentials required | Not run | Meta business verification + token |
-| Voice (ElevenLabs) | ⏳ Credentials required | Not run | Key + number + legal review |
-| Google Analytics 4 | 🗓 Planned | — | New reporting feature; not started |
+| Integration | Status | Evidence / next step |
+|---|---|---|
+| Inbound lead webhook | ✅ Connected and verified (built in) | Live (Phase 6); bad token → 404 re-checked |
+| CSV import / export | ✅ Connected and verified (built in) | Live (Phase 6) |
+| Outbound webhooks | ⏳ **Credentials required** (`OUTBOUND_WEBHOOK_SECRET`) | Unsigned sending removed. Live: receiver answers 503 without a secret. **Next:** you add the secret, then a signed self-test must pass |
+| Anthropic Claude | ⏳ **Credentials required**, **first provider** | Implementation checked against the current API reference (model, fallbacks beta, effort, refusal handling). **Next:** `ANTHROPIC_API_KEY` |
+| Razorpay | ⏳ Credentials required | After Anthropic |
+| Email (Resend) | ⏳ Credentials required | Needs domain DNS (your approval) |
+| Meta Ads | ⏳ Credentials required | — |
+| Google Ads | ⏳ Credentials required | Basic-access review takes days; start early |
+| WhatsApp | ⏳ Credentials required | Meta business verification |
+| Voice (ElevenLabs) | ⏳ Credentials required | Legal review before real calls |
+| Google Analytics 4 | 🗓 Planned | Not built |
 
-**Connected: 0 of 7 credentialed integrations.** No credentials exist yet; none is shown as connected.
+**Connected via a live provider test: 0 of 7.** Implementation incomplete: none. Connection failed: none.
+
+### Scheduler (verified live)
+- **Daily re-check:** `integrations.verify` ran on staging at 15:15:04 UTC on 30 Nov, succeeded in 179 ms and was recorded in `agency.job_runs`. The result was empty because nothing is configured yet.
+- **No duplicates:** Hostinger has exactly **one** cron job (`*/15 * * * *` → `/api/cron`). Since `4c6459e`, periodic jobs are claimed under a transaction advisory lock, so overlapping calls can't run them twice. A failed run releases its claim.
+- **Stale results on credential change:** the HMAC fingerprint is verified locally (rotated key → "Not verified · Credentials changed") and in unit tests. It will be re-verified live once a real key exists.
+
+### Outbound webhook signing
+| Check | Result |
+|---|---|
+| No secret: automations send nothing; Send test refused (button disabled) | ✅ Unit tests + local UI |
+| HMAC over the exact bytes; valid signature verifies | ✅ Unit test (independent HMAC computation) |
+| Tampered body, wrong secret, missing headers, >5-minute-old timestamp, malformed timestamp | ✅ All rejected (unit tests) |
+| Secret never in the request or the response | ✅ Unit test; receiver echoes nothing |
+| Live receiver without a secret | ✅ 503 "Signing secret not configured" |
+| Live signed self-test + live invalid-signature requests | ⏳ After you add `OUTBOUND_WEBHOOK_SECRET` |
 
 ## What was tested
 
