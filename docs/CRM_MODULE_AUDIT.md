@@ -26,15 +26,15 @@
 | Tasks | Working | **Verified live** |
 | Calendar | **Partial**: content calendar only; no meetings calendar | Verified live (content) |
 | Appointments | **Not implemented**: a "test drive booked" stage exists, no scheduling | — |
-| Conversations | **Partial**: AI conversations; WhatsApp/email threads on the lead timeline; no unified inbox | Verified live (AI, timeline) |
+| Conversations | ✅ **Unified inbox added 30 Nov** (`/conversations`): every WhatsApp/email thread, filters, needs-reply; replies via the lead's Engage panel | Local; deployed |
 | WhatsApp | Implemented; **credentials required** | Webhook fail-closed live; signed-webhook flows locally |
 | Email (Resend) | Implemented; **credentials required** | Same as WhatsApp |
 | Campaigns | Working (CSV import + API sync code) | **Verified live** (Meta CSV import) |
 | Marketing automation | Working (Automation Studio) | **Verified live** |
-| Forms | **Partial**: per-client lead webhook for external forms; no form builder | **Verified live** (webhook) |
+| Forms | **Partial**: per-client lead webhook + **Meta Lead Ads instant forms (added 30 Nov)**; no form builder | **Verified live** (webhook); Lead Ads locally |
 | Landing pages | **Not implemented** | — |
 | Reports | Working | **Verified live** |
-| Analytics | **Partial**: dashboard/report KPIs from CRM + ad data; GA4 planned only | Verified live (KPIs) |
+| Analytics | ✅ KPIs + **GA4 website traffic in reports (added 30 Nov)**; needs a GA4 service-account key | Verified live (KPIs); GA4 unit-tested |
 | Team management | Working | **Verified live** (auth suite) |
 | User permissions | Working (5 roles, server + RLS) | **Verified live** |
 | Client portal | Working | **Verified live** |

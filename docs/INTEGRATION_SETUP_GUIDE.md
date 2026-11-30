@@ -51,7 +51,7 @@
 | **Where** | dashboard.razorpay.com → **Test mode** → Account & Settings → API keys → Generate |
 | **Webhook** | Account & Settings → Webhooks → Add: URL `{APP_URL}/api/webhooks/razorpay`. Secret: a long random string (also goes in `RAZORPAY_WEBHOOK_SECRET`). Events: `subscription.*`, `payment_link.*`, `payment.failed` |
 | **Live test** | `GET /v1/payments?count=1`: read-only, nothing charged; shows test or LIVE mode |
-| **Rule** | Live keys only after KYC and your written sign-off |
+| **Rule** | Live keys only after KYC and your written sign-off. Even then, live keys can't create plans, subscriptions or links until `RAZORPAY_ALLOW_LIVE=1` is set. Test mode never asks Razorpay to SMS or email customers |
 | **Docs** | https://razorpay.com/docs/api |
 
 ## 3. Email (Resend)
@@ -110,6 +110,30 @@
 | **Live test** | `GET /v1/convai/phone-numbers/{id}`: **no call is placed** |
 | **Rule** | Legal review of TRAI/DLT and consent before any real call |
 | **Docs** | https://elevenlabs.io/docs/agents-platform/overview |
+
+## 8. Meta Lead Ads (instant forms)
+
+| | |
+|---|---|
+| **Variables** | `META_ACCESS_TOKEN` (same system user as Meta Ads), `META_APP_SECRET`, `META_LEADS_VERIFY_TOKEN` |
+| **Permissions** | `leads_retrieval`, `pages_show_list`, `pages_manage_metadata`, `pages_read_engagement` (+ `ads_read` for reporting). Assign each client Page to the system user with the **Leads** task |
+| **Webhook** | Meta app → Webhooks → **Page** → subscribe to `leadgen`. Callback `{APP_URL}/api/webhooks/meta-leads`; verify token = `META_LEADS_VERIFY_TOKEN` |
+| **Per client** | Clients → client → Settings → **Facebook Page ID** → **Subscribe Page to lead webhook** |
+| **Live test** | `GET /me/permissions`: must include `leads_retrieval`. No lead or ad is changed |
+| **Behaviour** | Signed webhook → lead fetched → de-duplicated (by phone/email and by leadgen ID) → scored, assigned, automations run. A temporary Graph error makes Meta retry. Unknown Pages are logged as unmapped |
+| **Docs** | https://developers.facebook.com/docs/marketing-api/guides/lead-ads |
+
+## 9. Google Analytics 4 (website traffic in reports)
+
+| | |
+|---|---|
+| **Variables** | `GOOGLE_SERVICE_ACCOUNT_JSON` (the whole JSON key, or its base64) |
+| **Where** | Google Cloud console → enable **Google Analytics Data API** and **Google Analytics Admin API** → IAM → Service accounts → create → Keys → Add key → JSON |
+| **Access** | In each client's GA4: Admin → Property access management → add the service-account email as **Viewer** |
+| **Per client** | Clients → client → Settings → **GA4 property ID** (digits) |
+| **Live test** | Signs a JWT (RS256, `analytics.readonly`) → token → Admin API `accountSummaries`: lists readable properties. Nothing is changed |
+| **Behaviour** | Reports and the client portal show sessions, users, new users, engagement rate and top channels for the selected period (cached 30 minutes) |
+| **Docs** | https://developers.google.com/analytics/devguides/reporting/data/v1 |
 
 ## Built-in integrations
 

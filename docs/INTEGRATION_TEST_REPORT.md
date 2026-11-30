@@ -16,9 +16,10 @@
 | Google Ads | ⏳ Credentials required | Basic-access review takes days |
 | WhatsApp | ⏳ Credentials required | Meta business verification |
 | Voice (ElevenLabs) | ⏳ Credentials required | Legal review before real calls |
-| Google Analytics 4 | 🗓 Planned | Not built |
+| Meta Lead Ads (new) | ⏳ Credentials required | Signed webhook flow verified locally end to end (mock Graph API); live endpoint fails closed (503/403) |
+| Google Analytics 4 (new) | ⏳ Credentials required | Built 30 Nov; JWT accepted by Google's live token endpoint (`invalid_grant` for a throwaway key); 11 unit tests |
 
-**Connected via a live provider test: 1 of 7 credentialed providers (Anthropic)**, plus outbound webhook signing. Connection failed: none. Implementation incomplete: none.
+**Connected via a live provider test: 1 of 9 credentialed providers (Anthropic)**, plus outbound webhook signing. Connection failed: none. Implementation incomplete: none.
 
 ### Provider 1: Anthropic (live, 30 Nov 2026)
 | Check | Result |
@@ -128,3 +129,22 @@ These ran in an isolated temporary test workspace, deleted afterwards.
 - **Live invalid-credential responses** from Meta, Resend, Razorpay and ElevenLabs: this sandbox's network blocks those hosts. They'll be exercised by the first real test from the staging server.
 - **Webhook delivery from the providers:** needs each provider's dashboard configured with a secret.
 - **Sending messages, calls or payments:** not run, by design. That needs your explicit approval.
+
+### Meta Lead Ads (local end to end, 30 Nov 2026)
+Local production build, real database, mock Graph API standing in for Meta.
+
+| Scenario | Result |
+|---|---|
+| Verify handshake (right / wrong token) | ✅ Challenge echoed / 403 |
+| Unsigned / wrong signature | ✅ 401 / 401 |
+| Signed new lead | ✅ CRM lead (`meta_ads`) + activity with ad, campaign and form answers |
+| Same lead re-delivered | ✅ Skipped (idempotent) |
+| Graph API outage | ✅ 500 → Meta retries → created on retry |
+| Lead for an unknown Page | ✅ Logged as unmapped |
+| Live staging endpoint without secrets | ✅ POST 503, handshake 403 |
+
+### Google Analytics 4 (30 Nov 2026)
+| Check | Result |
+|---|---|
+| Unit tests: key parsing (raw/base64), RS256 JWT verifiable with the public key, token cache and refresh, connection test (valid / no property / revoked key / API disabled / bad key), report mapping and 30-minute cache, private-key redaction | ✅ 11/11 |
+| Live Google token endpoint with a throwaway key | ✅ `invalid_grant`, so the request format is correct |

@@ -114,3 +114,22 @@ Method: the installed `security-review` skill checklist (authn/authz bypass, pri
 - **Monitoring inserts:** no user input in identifiers.
 
 None of these accept a client- or agency-id from the browser without an ownership check.
+
+## Integration completion review (30 Nov 2026, deployed `8e39250`)
+
+New attack surfaces added in this phase, and how each is protected:
+
+| Surface | Protection | Verified |
+|---|---|---|
+| Outbound webhooks | **Never sent unsigned** (32+ char secret required). `X-ScapeOS-Signature` = HMAC-SHA256 over `timestamp.body`; 5-minute replay window; webhook ID for de-duplication; SSRF guard (public HTTPS only, no redirects) | Live: valid accepted; tampered body, wrong secret, expired, unsigned and malformed all rejected; secret never echoed |
+| `/api/webhooks/outbound-verify` | Built-in signature checker; stores and echoes nothing; rate-limited; 503 without a secret | Live |
+| `/api/webhooks/meta-leads` | Verify-token handshake (constant-time compare); `X-Hub-Signature-256` with the app secret; fails closed (503) without it; 200 KB limit; leadgen IDs validated; idempotent per lead | Local end to end; live fails closed |
+| `/api/backup` | Owner only; blocked before a forced password change; 3/hour; audited; `no-store`; workspace-scoped (cross-workspace check passed live) | Local + live |
+| Connection-test results | Only pass/fail, plain-language detail (secret-redacted), and an HMAC **fingerprint** of credentials (not reversible) are stored. Changed credentials invalidate "Connected" | Live (fingerprint check), unit tests (redaction incl. private keys) |
+| GA4 service-account key | Server env only; read-only scope; token cached in memory; private key redacted from any message | Unit tests; live Google token endpoint |
+| Razorpay | Live keys blocked for writes unless `RAZORPAY_ALLOW_LIVE=1`; test mode never notifies customers | Code + unit tests |
+| Conversations inbox | Staff only; RLS-scoped; replies go through the existing consent, opt-out and 24-hour-window checks | Local |
+
+**Findings:**
+- **Fixed during this phase:** a staging-only grant gap. The new `meta_lead_events` table would have been unwritable by the least-privilege app login, because staging has no default privileges. The migration now grants it explicitly, where that login exists.
+- **No new Critical, High or Medium findings.**

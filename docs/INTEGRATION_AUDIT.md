@@ -65,3 +65,9 @@
 ### API versions (checked against official sources, Nov 2026)
 - **Meta:** Graph/Marketing API **v26.0** (released 29 Jul 2026) is current. The app uses v26.0.
 - **Google Ads API:** **v26** (announced 14 Oct 2026; v26.2 on 11 Nov). The app uses `v26`.
+
+## Addendum (30 Nov 2026, later): 12 cards now
+- **Meta Lead Ads** (new card): signed leadgen webhook and Graph lead retrieval.
+- **Google Analytics 4**: built; no longer Planned.
+- **Outbound webhooks**: now requires a signing secret, and shows "Credentials required" without one.
+- **Credential changes:** every credentialed card is re-tested automatically within 15 minutes of a change, and daily.
