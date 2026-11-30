@@ -25,3 +25,11 @@ alter table agency.meta_lead_events enable row level security;
 create policy meta_lead_events_staff_read on agency.meta_lead_events for select to authenticated
   using (agency_id = agency.current_agency_id() and agency.is_staff());
 grant select on agency.meta_lead_events to authenticated;
+
+-- The least-privilege app login (supabase/roles/growthos_app.sql) only received grants on tables that existed when it was
+-- created; grant the new table explicitly where that login exists (staging/production). Same privileges as other tables.
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'growthos_app') then
+    grant select, insert, update, delete on agency.meta_lead_events to growthos_app;
+  end if;
+end $$;
