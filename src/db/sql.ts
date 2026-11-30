@@ -16,6 +16,8 @@ export function db(): Sql {
   const sql = postgres(r.env.databaseUrl, {
     max: Number(process.env.DATABASE_POOL_MAX ?? 8),
     prepare: false, // compatible with Supabase's transaction pooler
+    connect_timeout: Number(process.env.DATABASE_CONNECT_TIMEOUT ?? 10), // seconds; fail fast instead of hanging requests
+    idle_timeout: 60, // seconds; release idle pooled connections (the pooler may drop them anyway)
     onnotice: () => {},
     types: { numeric: parseNum },
   }) as unknown as Sql;
