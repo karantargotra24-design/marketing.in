@@ -9,13 +9,20 @@ import { DUMMY_HASH, newToken, sha256, verifyPassword } from "@/lib/password";
 export const SESSION_COOKIE = "sm_sid";
 const SESSION_DAYS = 14;
 
-export type Role = "owner" | "member" | "client";
+/** owner = Super Admin, admin = Agency Admin, member = Agency Team Member, client = client portal login. */
+export type Role = "owner" | "admin" | "member" | "client";
+/** For client logins: admin = Client Admin (approvals, billing), member = Client Team Member (read-only). */
+export type ClientRole = "admin" | "member";
 export type SessionUser = {
   userId: string; agencyId: string; agencyName: string; role: Role;
-  fullName: string; email: string; clientIds: string[];
+  fullName: string; email: string; clientIds: string[]; clientRole: ClientRole | null; mustChangePassword: boolean;
 };
 
-export const isStaff = (u: SessionUser) => u.role === "owner" || u.role === "member";
+export const ROLE_LABEL: Record<Role, string> = { owner: "Super Admin", admin: "Agency Admin", member: "Agency Team Member", client: "Client" };
+export const roleLabel = (u: Pick<SessionUser, "role" | "clientRole">) =>
+  u.role === "client" ? (u.clientRole === "member" ? "Client Team Member" : "Client Admin") : ROLE_LABEL[u.role];
+export const isStaff = (u: SessionUser) => u.role === "owner" || u.role === "admin" || u.role === "member";
+export const isAdmin = (u: SessionUser) => u.role === "owner" || u.role === "admin";
 
 export async function clientIp() {
   const h = await headers();
@@ -36,17 +43,27 @@ export async function login(email: string, password: string): Promise<{ ok: true
   const valid = verifyPassword(password, row?.password_hash ?? DUMMY_HASH);
   if (!row || !valid || !row.active) return { ok: false, error: "Wrong email or password" };
 
+  await startSession(row.user_id);
+  return { ok: true };
+}
+
+/** Issues a fresh session token (never reuses one the browser sent: prevents session fixation). */
+export async function startSession(userId: string) {
+  const env = readServerEnv();
+  if (!env.ok) throw new Error("Server not configured");
+  const jar = await cookies();
+  const previous = jar.get(SESSION_COOKIE)?.value;
   const token = newToken();
   const ua = (await headers()).get("user-agent")?.slice(0, 300) ?? null;
   await asSystem(async (tx) => {
-    await tx`delete from agency.sessions where user_id = ${row.user_id} and expires_at < now()`;
+    if (previous) await tx`delete from agency.sessions where token_hash = ${sha256(previous)}`;
+    await tx`delete from agency.sessions where user_id = ${userId} and expires_at < now()`;
     await tx`insert into agency.sessions (token_hash, user_id, expires_at, user_agent)
-             values (${sha256(token)}, ${row.user_id}, now() + ${SESSION_DAYS + " days"}::interval, ${ua})`;
+             values (${sha256(token)}, ${userId}, now() + ${SESSION_DAYS + " days"}::interval, ${ua})`;
   });
-  (await cookies()).set(SESSION_COOKIE, token, {
+  jar.set(SESSION_COOKIE, token, {
     httpOnly: true, sameSite: "lax", secure: env.env.secureCookies, path: "/", maxAge: SESSION_DAYS * 86400,
   });
-  return { ok: true };
 }
 
 export async function logout() {
@@ -56,31 +73,47 @@ export async function logout() {
   jar.delete(SESSION_COOKIE);
 }
 
+/** Ends every session of the signed-in user, including this one. */
+export async function logoutEverywhere(userId: string) {
+  await asSystem((tx) => tx`delete from agency.sessions where user_id = ${userId}`);
+  (await cookies()).delete(SESSION_COOKIE);
+}
+
 /** The signed-in user for this request, or null. Cached per request. */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (!readServerEnv().ok) return null;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return asSystem(async (tx) => {
-    const [r] = await tx<{ id: string; agency_id: string; agency_name: string; role: Role; full_name: string; email: string; active: boolean }[]>`
-      select p.id, p.agency_id, coalesce(a.brand_name, a.name) as agency_name, p.role, p.full_name, coalesce(p.email, u.email) as email, p.active
+    const [r] = await tx<{ id: string; agency_id: string; agency_name: string; role: Role; full_name: string; email: string; active: boolean; must_change_password: boolean }[]>`
+      select p.id, p.agency_id, coalesce(a.brand_name, a.name) as agency_name, p.role, p.full_name, coalesce(p.email, u.email) as email, p.active, p.must_change_password
         from agency.sessions s
         join agency.profiles p on p.id = s.user_id
         join agency.agencies a on a.id = p.agency_id
         join auth.users u on u.id = p.id
        where s.token_hash = ${sha256(token)} and s.expires_at > now()`;
     if (!r || !r.active) return null;
-    const clients = await tx<{ client_id: string }[]>`select client_id from agency.client_users where user_id = ${r.id}`;
+    const clients = await tx<{ client_id: string; client_role: ClientRole }[]>`select client_id, client_role from agency.client_users where user_id = ${r.id}`;
     return {
       userId: r.id, agencyId: r.agency_id, agencyName: r.agency_name, role: r.role,
       fullName: r.full_name, email: r.email, clientIds: clients.map((c) => c.client_id),
+      clientRole: r.role === "client" ? (clients.some((c) => c.client_role === "admin") ? "admin" : "member") : null,
+      mustChangePassword: r.must_change_password,
     };
   });
 });
 
-export async function requireUser(): Promise<SessionUser> {
+/** Signed-in user who may still have to replace a temporary password (only the change-password page uses this). */
+export async function requireUserAllowingPasswordChange(): Promise<SessionUser> {
   const u = await getSessionUser();
   if (!u) redirect("/login");
+  return u;
+}
+
+/** Signed-in user. A user with a temporary password is sent to change it before anything else, server-side. */
+export async function requireUser(): Promise<SessionUser> {
+  const u = await requireUserAllowingPasswordChange();
+  if (u.mustChangePassword) redirect("/change-password");
   return u;
 }
 
@@ -90,8 +123,16 @@ export async function requireStaff(): Promise<SessionUser> {
   return u;
 }
 
+/** Super Admin or Agency Admin. */
+export async function requireAdmin(): Promise<SessionUser> {
+  const u = await requireUser();
+  if (!isAdmin(u)) redirect("/dashboard?error=Only+an+agency+admin+can+do+that");
+  return u;
+}
+
+/** Super Admin only: billing, integrations, AI agent setup, system monitoring. */
 export async function requireOwner(): Promise<SessionUser> {
   const u = await requireUser();
-  if (u.role !== "owner") redirect("/dashboard?error=Only+the+agency+owner+can+do+that");
+  if (u.role !== "owner") redirect("/dashboard?error=Only+the+Super+Admin+can+do+that");
   return u;
 }

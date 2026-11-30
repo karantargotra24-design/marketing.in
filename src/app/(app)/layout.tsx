@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { asUser } from "@/db/sql";
 import { listNotifications } from "@/db/crm";
-import { isStaff, requireUser } from "@/services/auth";
+import { isStaff, requireUser, roleLabel } from "@/services/auth";
 import { ensureDefaultAgents } from "@/services/aiService";
 import { relativeTime } from "@/lib/format";
 import { Sidebar, type NavGroup } from "@/ui/Sidebar";
@@ -31,7 +31,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { label: "Operations", items: [{ href: "/automations", label: "Automations", icon: "automations" }, { href: "/reports", label: "Reports", icon: "reports" }] },
     { label: "Admin", items: [{ href: "/integrations", label: "Integrations", icon: "integrations" }, { href: "/billing", label: "Billing", icon: "billing" }, { href: "/settings", label: "Settings", icon: "settings" }] },
   ] : [
-    { label: "Your workspace", items: [{ href: "/portal", label: "Overview", icon: "portal" }, { href: "/portal/content", label: "Content approvals", icon: "calendar" }, { href: "/portal/billing", label: "Billing", icon: "billing" }] },
+    { label: "Your workspace", items: [{ href: "/portal", label: "Overview", icon: "portal" }, { href: "/portal/content", label: u.clientRole === "member" ? "Content" : "Content approvals", icon: "calendar" },
+      ...(u.clientRole === "admin" ? [{ href: "/portal/billing", label: "Billing", icon: "billing" as const }] : [])] },
   ];
 
   return (
@@ -49,7 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <ThemeToggle />
             <NotificationsMenu markAllRead={markAllNotificationsRead}
               items={notifs.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: Boolean(n.read_at), when: relativeTime(n.created_at) }))} />
-            <UserMenu name={u.fullName} email={u.email} role={u.role} signOut={signOut} />
+            <UserMenu name={u.fullName} email={u.email} role={roleLabel(u)} signOut={signOut} />
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-7 lg:px-8">{children}</main>

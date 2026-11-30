@@ -1,4 +1,5 @@
 import "server-only";
+import { DISABLED_DETAIL, isProviderDisabled } from "@/integrations/state";
 import crypto from "node:crypto";
 import { asSystem, type Tx } from "@/db/sql";
 import { addActivity, insertLead } from "@/db/crm";
@@ -51,6 +52,7 @@ export async function sendWhatsApp(leadId: string, msg: { kind: "template"; temp
     const base = { agencyId: l.agency_id, clientId: l.client_id, leadId: l.id, channel: "whatsapp" as const, direction: "outbound" as const, kind: msg.kind,
       to: toE164India(l.phone), template: msg.kind === "template" ? msg.template : null, body: msg.kind === "text" ? msg.text : null, triggeredBy: by.triggeredBy, userId: by.userId };
     if (!whatsappConfigured()) { await record(tx, { ...base, status: "skipped", error: "WhatsApp not connected" }); return { status: "skipped", detail: "WhatsApp not connected (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID)" }; }
+    if (await isProviderDisabled(l.agency_id, "whatsapp", tx)) { await record(tx, { ...base, status: "skipped", error: DISABLED_DETAIL.whatsapp }); return { status: "skipped", detail: DISABLED_DETAIL.whatsapp }; }
     const blocked = whatsappPolicy(l, msg.kind);
     if (blocked) { await record(tx, { ...base, status: "skipped", error: blocked }); return { status: "skipped", detail: blocked }; }
     const payload = msg.kind === "template"
@@ -154,6 +156,7 @@ export async function sendEmail(leadId: string, subject: string, text: string, b
     const base = { agencyId: l.agency_id, clientId: l.client_id, leadId: l.id, channel: "email" as const, direction: "outbound" as const, kind: "email", to: l.email,
       template: subject.slice(0, 120), body: text, triggeredBy: by.triggeredBy, userId: by.userId };
     if (!emailConfigured()) { await record(tx, { ...base, status: "skipped", error: "Email not connected" }); return { status: "skipped", detail: "Email not connected (RESEND_API_KEY, EMAIL_FROM)" }; }
+    if (await isProviderDisabled(l.agency_id, "email", tx)) { await record(tx, { ...base, status: "skipped", error: DISABLED_DETAIL.email }); return { status: "skipped", detail: DISABLED_DETAIL.email }; }
     if (!l.email) { await record(tx, { ...base, status: "skipped", error: "No email address" }); return { status: "skipped", detail: "Lead has no email address" }; }
     if (l.email_opted_out_at) { await record(tx, { ...base, status: "skipped", error: "Unsubscribed" }); return { status: "skipped", detail: "Contact unsubscribed from email" }; }
     const unsub = unsubscribeUrl(l.id);

@@ -1,4 +1,5 @@
 import "server-only";
+import { DISABLED_DETAIL, isProviderDisabled } from "@/integrations/state";
 import { asSystem } from "@/db/sql";
 import { addActivity, rescoreLead } from "@/db/crm";
 import { hasEnv } from "@/lib/env";
@@ -34,6 +35,7 @@ export async function startAiCall(leadId: string, voiceAgentId: string, userId: 
     const [a] = await tx<{ id: string; client_id: string; status: string; provider_agent_id: string | null }[]>`
       select id, client_id, status, provider_agent_id from agency.voice_agents where id = ${voiceAgentId}`;
     if (!l || !a || a.client_id !== l.client_id) return { ok: false, detail: "Lead and voice agent must belong to the same client" };
+    if (await isProviderDisabled(l.agency_id, "voice", tx)) return { ok: false, detail: DISABLED_DETAIL.voice };
     const blocked = callPolicy(l, a);
     if (blocked) return { ok: false, detail: blocked };
     const res = await fetch(`${BASE()}/v1/convai/twilio/outbound-call`, { method: "POST", signal: AbortSignal.timeout(20000),

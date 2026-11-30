@@ -24,7 +24,7 @@ export default async function PortalContent() {
             <h2 className="mt-2 text-[15px] font-semibold">{p.title}</h2>
             {p.caption && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-[13.5px]">{p.caption}</p>}
             {p.review_comment && <p className="mt-2 text-[12.5px] text-muted">Your comment: “{p.review_comment}”</p>}
-            {p.status === "in_review" && <div className="mt-3"><ReviewForm id={p.id} /></div>}
+            {p.status === "in_review" && (u.clientRole === "admin" ? <div className="mt-3"><ReviewForm id={p.id} /></div> : <p className="mt-2 text-[12.5px] text-muted">Waiting for your Client Admin to review.</p>)}
           </Card>))}</div>
       )}
     </>

@@ -1,4 +1,5 @@
 import "server-only";
+import { DISABLED_DETAIL, isProviderDisabled } from "@/integrations/state";
 import { asSystem, type Tx } from "@/db/sql";
 import { hasEnv } from "@/lib/env";
 import { log } from "@/lib/log";
@@ -87,11 +88,14 @@ export async function syncClientAds(clientId: string, days = 7): Promise<{ provi
   for (const provider of ["meta", "google"] as const) {
     const account = provider === "meta" ? c.meta_ad_account_id : c.google_ads_customer_id;
     if (!account) continue;
-    const configured = provider === "meta" ? metaAdsConfigured() : googleAdsConfigured();
+    const hasKeys = provider === "meta" ? metaAdsConfigured() : googleAdsConfigured();
+    const off = hasKeys && (await isProviderDisabled(c.agency_id, provider === "meta" ? "meta_ads" : "google_ads"));
+    const configured = hasKeys && !off;
+    const reason = off ? DISABLED_DETAIL[provider === "meta" ? "meta_ads" : "google_ads"] : "API credentials not set";
     const [run] = await asSystem((tx) => tx<{ id: string }[]>`insert into agency.sync_runs (agency_id, client_id, provider, status) values (${c.agency_id}, ${clientId}, ${provider}, ${configured ? "running" : "skipped"}) returning id`);
     if (!configured) {
-      await asSystem((tx) => tx`update agency.sync_runs set error = 'API credentials not set', finished_at = now() where id = ${run.id}`);
-      results.push({ provider, status: "skipped", rows: 0, error: "API credentials not set" }); continue;
+      await asSystem((tx) => tx`update agency.sync_runs set error = ${reason}, finished_at = now() where id = ${run.id}`);
+      results.push({ provider, status: "skipped", rows: 0, error: reason }); continue;
     }
     try {
       const rows = provider === "meta" ? await fetchMeta(account, day(since), day(until)) : await fetchGoogle(account, day(since), day(until));

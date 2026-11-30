@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/api/webhooks", "/api/cron", "/api/health", "/api/unsubscribe", "/_next", "/favicon"];
+const PUBLIC = ["/login", "/setup", "/forgot-password", "/reset-password", "/api/webhooks", "/api/cron", "/api/health", "/api/unsubscribe", "/_next", "/favicon"];
 
 /** Per-request nonce CSP: only scripts Next.js renders with this nonce (and what they load) can run. */
 function csp(nonce: string) {

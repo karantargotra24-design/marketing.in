@@ -6,7 +6,7 @@ import { z } from "zod";
 import { asSystem, asUser } from "@/db/sql";
 import { insertClient, setCustomFields, updateClient, type CustomField } from "@/db/crm";
 import { audit } from "@/db/audit";
-import { requireOwner, requireStaff } from "@/services/auth";
+import { requireAdmin, requireStaff } from "@/services/auth";
 import { clientSchema, clientUpdateSchema, fd2obj } from "@/services/schemas";
 import { templateForIndustry } from "@/services/pipelines";
 import { createLogin } from "@/services/team";
@@ -72,7 +72,7 @@ export async function removeCustomFieldAction(fd: FormData) {
 }
 
 export async function rotateWebhookAction(fd: FormData) {
-  const u = await requireOwner();
+  const u = await requireAdmin();
   const id = z.string().uuid().parse(fd.get("id"));
   await asSystem((tx) => tx`update agency.clients set lead_webhook_token = replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
                             where id = ${id} and agency_id = ${u.agencyId}`);
@@ -82,16 +82,17 @@ export async function rotateWebhookAction(fd: FormData) {
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email"), fullName: z.string().trim().min(1, "Name is required").max(120),
-  password: z.string().min(10, "Temporary password: at least 10 characters").max(200),
+  password: z.string().min(12, "Temporary password: at least 12 characters").max(200),
+  clientRole: z.enum(["admin", "member"]).default("admin"),
 });
 export async function addClientLoginAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireOwner();
+  const u = await requireAdmin();
   const clientId = z.string().uuid().parse(fd.get("id"));
   const p = loginSchema.safeParse(fd2obj(fd));
   if (!p.success) return fail(p.error.issues[0].message);
   try { await createLogin(u, { ...p.data, role: "client", clientId }); } catch (e) { return fail(e instanceof Error ? e.message : "Could not create login"); }
   revalidatePath(`/clients/${clientId}`);
-  return ok("Client login created. Share the email and temporary password securely.");
+  return ok("Client login created. Share the temporary password privately: they set their own at first sign-in.");
 }
 
 const adsSchema = z.object({

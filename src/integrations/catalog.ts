@@ -2,7 +2,8 @@ import "server-only";
 import { hasEnv } from "@/lib/env";
 import { testAnthropic } from "./anthropic";
 
-export type IntegrationStatus = "built_in" | "connected" | "configured" | "not_configured" | "planned";
+/** Derived from server env only. "incomplete" = some but not all required variables are set. */
+export type IntegrationStatus = "built_in" | "connected" | "configured" | "incomplete" | "not_configured" | "planned";
 export type Integration = {
   id: string; name: string; category: string; description: string; envVars: string[];
   status: IntegrationStatus; usedBy: string; setup: string; docs?: string; testable: boolean; webhook?: string;
@@ -14,7 +15,7 @@ export type Integration = {
  * connected unless that test ran and succeeded.
  */
 export function integrationCatalog(): Integration[] {
-  const env = (...v: string[]) => (hasEnv(...v) ? "configured" : "not_configured") as IntegrationStatus;
+  const env = (...v: string[]) => (hasEnv(...v) ? "configured" : v.some((n) => hasEnv(n)) ? "incomplete" : "not_configured") as IntegrationStatus;
   return [
     { id: "lead_webhook", name: "Inbound lead webhook", category: "Lead capture", status: "built_in", envVars: [], testable: false,
       description: "Per-client HTTPS endpoint. Website forms, Zapier/Make, landing pages and marketplaces can POST leads straight into the CRM.",

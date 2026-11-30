@@ -49,7 +49,9 @@ export function ClientLoginModal({ clientId }: { clientId: string }) {
           <input type="hidden" name="id" value={clientId} />
           <Field label="Full name"><input name="fullName" required className="input" /></Field>
           <Field label="Email"><input name="email" type="email" required className="input" /></Field>
-          <Field label="Temporary password" hint="At least 10 characters. Share it privately; the client can't change it yet (planned)."><input name="password" type="text" minLength={10} required className="input" autoComplete="off" /></Field>
+          <Field label="Access"><select name="clientRole" className="input" defaultValue="admin">
+            <option value="admin">Client Admin: approvals and billing</option><option value="member">Client Team Member: view only</option></select></Field>
+          <Field label="Temporary password" hint="12+ characters. Share it privately; they set their own password at first sign-in."><input name="password" type="text" minLength={12} required className="input" autoComplete="off" /></Field>
           <div className="flex justify-end"><SubmitButton>Create login</SubmitButton></div>
         </ActionForm>
       )}

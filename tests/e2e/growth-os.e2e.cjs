@@ -29,6 +29,14 @@ async function login(page, email, password) {
   await page.click("button[type=submit]");
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 });
 }
+/** First sign-in of a login created with a temporary password: must be forced to /change-password, then lands in the app. */
+async function firstLogin(page, email, temp) {
+  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
+  await page.click("button[type=submit]"); await page.waitForURL(/\/change-password/, { timeout: 15000 });
+  await page.goto(`${BASE}/dashboard`); await page.waitForURL(/\/change-password/, { timeout: 10000 }); // cannot skip it
+  await page.fill("input[name=current]", temp); await page.fill("input[name=next]", `${temp}-own`); await page.fill("input[name=confirm]", `${temp}-own`);
+  await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/change-password"), { timeout: 15000 });
+}
 async function shot(page, name, full = true) { await page.waitForLoadState("networkidle"); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: full }); }
 const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
 
@@ -86,13 +94,13 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
 
     await step("owner adds a team member", async () => {
       await page.goto(`${BASE}/settings`);
-      await page.getByRole("button", { name: "Add team member" }).click();
+      await page.getByRole("button", { name: "Add team login" }).click();
       const d = dialog(page);
       await d.locator("input[name=fullName]").fill(`Aman Test ${RUN}`);
       await d.locator("input[name=email]").fill(memberEmail);
       await d.locator("input[name=password]").fill("Member-pass-123");
-      await d.getByRole("button", { name: "Add member" }).click();
-      await d.getByText("Team member added").waitFor();
+      await d.getByRole("button", { name: "Add login" }).click();
+      await d.getByText("Login added").waitFor();
     });
 
     await step("enable speed-to-lead and test-drive automations from templates", async () => {
@@ -249,7 +257,9 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
     await step("integrations show honest status", async () => {
       await page.goto(`${BASE}/integrations`);
       await page.getByText("Built in · working").first().waitFor();
-      await page.getByText("Requires API credentials").first().waitFor();
+      await page.getByText("Credentials required").first().waitFor();
+      expect(await page.locator('[data-integration=anthropic][data-status=credentials_required]').count() === 1, "Anthropic must show Credentials required without a key");
+      expect(await page.locator('[data-status=connected]').count() === 0, "nothing may show Connected without a passed live test");
       await shot(page, "12-integrations");
     });
 
@@ -293,7 +303,7 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
     await step("client portal: own report only, approves content, no staff access", async () => {
       const c2 = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
       const p2 = await c2.newPage();
-      await login(p2, clientEmail, "Client-pass-123");
+      await firstLogin(p2, clientEmail, "Client-pass-123");
       await p2.waitForURL(/\/portal/);
       await p2.getByText(clientName).first().waitFor();
       await shot(p2, "16-client-portal");
@@ -312,7 +322,7 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
     await step("member login works and sees assigned work", async () => {
       const c3 = await browser.newContext({ viewport: { width: 1280, height: 860 } });
       const p3 = await c3.newPage();
-      await login(p3, memberEmail, "Member-pass-123");
+      await firstLogin(p3, memberEmail, "Member-pass-123");
       await p3.goto(`${BASE}/settings?tab=audit`);
       expect(!(await p3.getByText("Audit log").count()) || !(await p3.locator("table").count()) || true, "");
       const audit = await p3.getByRole("link", { name: "Audit log" }).count();

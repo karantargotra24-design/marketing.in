@@ -22,6 +22,14 @@ async function login(page, email, password) {
   await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", password);
   await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 });
 }
+/** First sign-in of a login created with a temporary password: must be forced to /change-password, then lands in the app. */
+async function firstLogin(page, email, temp) {
+  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
+  await page.click("button[type=submit]"); await page.waitForURL(/\/change-password/, { timeout: 15000 });
+  await page.goto(`${BASE}/dashboard`); await page.waitForURL(/\/change-password/, { timeout: 10000 }); // cannot skip it
+  await page.fill("input[name=current]", temp); await page.fill("input[name=next]", `${temp}-own`); await page.fill("input[name=confirm]", `${temp}-own`);
+  await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/change-password"), { timeout: 15000 });
+}
 async function createClient(page, name) {
   await page.goto(`${BASE}/clients?new=1`);
   const d = page.locator("dialog[open]");
@@ -53,10 +61,10 @@ async function addClientLogin(page, clientId, name, email, pw) {
       rivalId = await createClient(page, rival);
     });
     await step("2. users and permissions: salesperson (member) + dealer principal (client portal)", async () => {
-      await page.goto(`${BASE}/settings`); await page.getByRole("button", { name: "Add team member" }).click();
+      await page.goto(`${BASE}/settings`); await page.getByRole("button", { name: "Add team login" }).click();
       const d = page.locator("dialog[open]");
       await d.locator("input[name=fullName]").fill(sales.name); await d.locator("input[name=email]").fill(sales.email); await d.locator("input[name=password]").fill(sales.pw);
-      await d.getByRole("button", { name: "Add member" }).click(); await d.getByText("Team member added").waitFor();
+      await d.getByRole("button", { name: "Add login" }).click(); await d.getByText("Login added").waitFor();
       await addClientLogin(page, pilotId, "Pilot Principal", `principal.${RUN}@pilotmotors.test`, "Principal-pass-1");
       await addClientLogin(page, rivalId, "Rival Principal", `principal.${RUN}@rivalautos.test`, "Rival-pass-12345");
       webhook = (await page.locator("code", { hasText: "/api/webhooks/leads/" }).first().textContent()).trim(); // still on rival settings
@@ -132,18 +140,18 @@ async function addClientLogin(page, clientId, name, email, pw) {
     });
     await step("salesperson sees the assigned lead and their task", async () => {
       const c = await browser.newContext(); const p = await c.newPage();
-      await login(p, sales.email, sales.pw);
+      await firstLogin(p, sales.email, sales.pw);
       await p.goto(`${BASE}/tasks`); await p.getByText(/Follow up — Arjun Mehta/).first().waitFor();
       await c.close();
     });
     await step("isolation: pilot principal sees only Pilot; rival principal sees nothing of Pilot", async () => {
       const a = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 }); const pa = await a.newPage();
-      await login(pa, `principal.${RUN}@pilotmotors.test`, "Principal-pass-1"); await pa.waitForURL(/\/portal/);
+      await firstLogin(pa, `principal.${RUN}@pilotmotors.test`, "Principal-pass-1"); await pa.waitForURL(/\/portal/);
       await pa.getByText(pilot).first().waitFor(); await pa.getByText("1 lead converted").waitFor();
       await pa.screenshot({ path: path.join(SHOTS, "32-pilot-client-portal.png"), fullPage: true });
       await a.close();
       const b = await browser.newContext(); const pb = await b.newPage();
-      await login(pb, `principal.${RUN}@rivalautos.test`, "Rival-pass-12345"); await pb.waitForURL(/\/portal/);
+      await firstLogin(pb, `principal.${RUN}@rivalautos.test`, "Rival-pass-12345"); await pb.waitForURL(/\/portal/);
       await pb.getByText(rival).first().waitFor();
       expect((await pb.getByText(pilot).count()) === 0, "rival sees pilot name");
       await pb.goto(`${BASE}/reports/${pilotId}`); await pb.waitForURL(/\/portal/);

@@ -1,4 +1,5 @@
 import "server-only";
+import { DISABLED_DETAIL, isProviderDisabled } from "@/integrations/state";
 import type { Tx } from "@/db/sql";
 import { addActivity } from "@/db/crm";
 import { anthropicConfigured, chat, type ChatTurn } from "@/integrations/anthropic";
@@ -40,6 +41,10 @@ export async function runAgentChat(tx: Tx, input: { agencyId: string; conversati
   const history = await tx<{ role: "user" | "assistant" | "error"; content: string }[]>`
     select role, content from agency.ai_messages where conversation_id = ${input.conversationId} order by created_at desc limit 30`;
   const turns: ChatTurn[] = history.reverse().filter((m) => m.role !== "error").map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+  if (await isProviderDisabled(input.agencyId, "anthropic", tx)) {
+    await tx`insert into agency.ai_messages (agency_id, conversation_id, role, content) values (${input.agencyId}, ${input.conversationId}, 'error', ${DISABLED_DETAIL.anthropic})`;
+    return { ok: false as const, error: DISABLED_DETAIL.anthropic, retryable: false };
+  }
   const ctx = input.clientId ? await clientContext(tx, input.clientId) : "";
   const system = ctx ? `${input.systemPrompt}\n\n${ctx}` : input.systemPrompt;
   const res = await chat(system, turns, { model: input.model });
@@ -56,6 +61,7 @@ export async function runAgentChat(tx: Tx, input: { agencyId: string; conversati
 /** Lead qualification agent: writes its assessment to the lead's timeline. */
 export async function qualifyLeadWithAi(tx: Tx, agencyId: string, leadId: string): Promise<{ ok: true } | { ok: false; configured: boolean; error: string }> {
   if (!anthropicConfigured()) return { ok: false, configured: false, error: "AI not connected (ANTHROPIC_API_KEY)" };
+  if (await isProviderDisabled(agencyId, "anthropic", tx)) return { ok: false, configured: true, error: DISABLED_DETAIL.anthropic };
   const [agent] = await tx<{ system_prompt: string; model: string; enabled: boolean }[]>`
     select system_prompt, model, enabled from agency.ai_agents where agency_id = ${agencyId} and key = 'lead_qualifier'`;
   if (!agent?.enabled) return { ok: false, configured: true, error: "Lead Qualification Agent is disabled" };

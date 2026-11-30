@@ -30,6 +30,15 @@ async function login(page, email, password) {
   await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 });
 }
 
+/** First sign-in of a login created with a temporary password: must be forced to /change-password, then lands in the app. */
+async function firstLogin(page, email, temp) {
+  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
+  await page.click("button[type=submit]"); await page.waitForURL(/\/change-password/, { timeout: 15000 });
+  await page.goto(`${BASE}/dashboard`); await page.waitForURL(/\/change-password/, { timeout: 10000 }); // cannot skip it
+  await page.fill("input[name=current]", temp); await page.fill("input[name=next]", `${temp}-own`); await page.fill("input[name=confirm]", `${temp}-own`);
+  await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/change-password"), { timeout: 15000 });
+}
+
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -166,7 +175,7 @@ async function login(page, email, password) {
       const [c] = await sql`select portal_requires_subscription from agency.clients where id = ${lead.client_id}`;
       expect(c.portal_requires_subscription, "gate flag not saved");
       const c2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }); const p2 = await c2.newPage();
-      await login(p2, clientEmail, "Client-pass-456"); await p2.waitForURL(/\/portal/);
+      await firstLogin(p2, clientEmail, "Client-pass-456"); await p2.waitForURL(/\/portal/);
       await p2.getByText("Your subscription needs attention").waitFor();
       await p2.goto(`${BASE}/portal/billing`); await p2.getByText(`December ad management (test ${RUN})`).waitFor();
       await c2.close();
@@ -175,15 +184,15 @@ async function login(page, email, password) {
 
     await step("member changes password; other sessions are revoked; new password works", async () => {
       const email = `pw.${RUN}@scapemedia.test`;
-      await page.goto(`${BASE}/settings`); await page.getByRole("button", { name: "Add team member" }).click();
+      await page.goto(`${BASE}/settings`); await page.getByRole("button", { name: "Add team login" }).click();
       const d = page.locator("dialog[open]");
       await d.locator("input[name=fullName]").fill(`PW Test ${RUN}`); await d.locator("input[name=email]").fill(email); await d.locator("input[name=password]").fill("Member-pass-123");
-      await d.getByRole("button", { name: "Add member" }).click(); await d.getByText("Team member added").waitFor();
+      await d.getByRole("button", { name: "Add login" }).click(); await d.getByText("Login added").waitFor();
       const a = await browser.newContext(), b = await browser.newContext();
       const pa = await a.newPage(), pb = await b.newPage();
-      await login(pa, email, "Member-pass-123"); await login(pb, email, "Member-pass-123");
+      await firstLogin(pa, email, "Member-pass-123"); await login(pb, email, "Member-pass-123-own");
       await pa.goto(`${BASE}/settings?tab=account`);
-      await pa.fill("input[name=current]", "Member-pass-123"); await pa.fill("input[name=next]", "New-member-pass-2026"); await pa.fill("input[name=confirm]", "New-member-pass-2026");
+      await pa.fill("input[name=current]", "Member-pass-123-own"); await pa.fill("input[name=next]", "New-member-pass-2026"); await pa.fill("input[name=confirm]", "New-member-pass-2026");
       await pa.getByRole("button", { name: "Change password" }).click(); await pa.getByText("Password changed").waitFor();
       await pb.goto(`${BASE}/dashboard`); await pb.waitForURL(/\/login/);
       const c = await browser.newContext(); const pc = await c.newPage(); await login(pc, email, "New-member-pass-2026");

@@ -35,7 +35,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         actions={<><LinkButton href={`/leads?client=${c.id}&view=board`}>Pipeline board</LinkButton><LinkButton href={`/reports/${c.id}`}>Client report</LinkButton><LinkButton href={`/leads?client=${c.id}&new=1`} variant="primary">Add lead</LinkButton></>} />
       <Tabs active={tab} items={[{ key: "overview", label: "Overview", href: `/clients/${c.id}` }, { key: "settings", label: "Settings & integrations", href: `/clients/${c.id}?tab=settings` }]} />
 
-      {tab === "settings" ? <Settings clientId={c.id} c={c} stages={stages} isOwner={u.role === "owner"} agencyId={u.agencyId} /> : (
+      {tab === "settings" ? <Settings clientId={c.id} c={c} stages={stages} isOwner={u.role === "owner" || u.role === "admin"} agencyId={u.agencyId} /> : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="New leads (30d)" value={o.k.leads_now} sub={`${o.k.leads_prev} in previous 30 days`} />
@@ -70,8 +70,8 @@ async function Settings({ clientId, c, stages, isOwner, agencyId }: { clientId: 
   const appUrl = env.ok ? env.env.appUrl : "";
   const extra = await asSystem(async (tx) => {
     const [t] = await tx<{ lead_webhook_token: string }[]>`select lead_webhook_token from agency.clients where id = ${clientId} and agency_id = ${agencyId}`;
-    const logins = await tx<{ id: string; full_name: string; email: string | null; active: boolean }[]>`
-      select p.id, p.full_name, p.email, p.active from agency.client_users cu join agency.profiles p on p.id = cu.user_id where cu.client_id = ${clientId} and cu.agency_id = ${agencyId}`;
+    const logins = await tx<{ id: string; full_name: string; email: string | null; active: boolean; client_role: string }[]>`
+      select p.id, p.full_name, p.email, p.active, cu.client_role from agency.client_users cu join agency.profiles p on p.id = cu.user_id where cu.client_id = ${clientId} and cu.agency_id = ${agencyId}`;
     const [ads] = await tx<{ meta_ad_account_id: string | null; google_ads_customer_id: string | null; portal_requires_subscription: boolean }[]>`
       select meta_ad_account_id, google_ads_customer_id, portal_requires_subscription from agency.clients where id = ${clientId} and agency_id = ${agencyId}`;
     const syncs = await tx<{ provider: string; status: string; rows: number; error: string | null; started_at: Date }[]>`
@@ -122,8 +122,8 @@ async function Settings({ clientId, c, stages, isOwner, agencyId }: { clientId: 
         <Card>
           <CardHeader title="Client portal logins" actions={isOwner ? <ClientLoginModal clientId={clientId} /> : undefined} />
           <ul className="divide-y divide-line text-[13px]">
-            {extra.logins.length === 0 && <li className="px-5 py-4 text-muted">No client logins. {isOwner ? "Add one to share live KPIs and content approvals." : "Only the owner can add them."}</li>}
-            {extra.logins.map((l) => <li key={l.id} className="flex items-center justify-between px-5 py-2.5"><span>{l.full_name}<span className="block text-[12px] text-muted">{l.email}</span></span><Badge tone={l.active ? "good" : "neutral"}>{l.active ? "active" : "disabled"}</Badge></li>)}
+            {extra.logins.length === 0 && <li className="px-5 py-4 text-muted">No client logins. {isOwner ? "Add one to share live KPIs and content approvals." : "Only an Agency Admin can add them."}</li>}
+            {extra.logins.map((l) => <li key={l.id} className="flex items-center justify-between px-5 py-2.5"><span>{l.full_name}<span className="block text-[12px] text-muted">{l.email}</span></span><span className="flex items-center gap-2"><Badge tone="neutral">{l.client_role === "member" ? "Client Team Member" : "Client Admin"}</Badge><Badge tone={l.active ? "good" : "neutral"}>{l.active ? "active" : "disabled"}</Badge></span></li>)}
           </ul>
         </Card>
       </div>

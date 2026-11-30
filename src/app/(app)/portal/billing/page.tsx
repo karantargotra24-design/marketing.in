@@ -8,6 +8,7 @@ export const metadata = { title: "Billing" };
 export default async function PortalBilling() {
   const u = await requireUser();
   if (isStaff(u)) redirect("/billing");
+  if (u.clientRole !== "admin") redirect("/portal"); // Client Team Members have no billing access (also enforced by RLS)
   const d = await asUser(u.userId, async (tx) => ({
     invoices: await tx<{ id: string; description: string; amount_paise: number; status: string; short_url: string | null; due_date: Date | null; paid_at: Date | null }[]>`
       select id, description, amount_paise, status, short_url, due_date, paid_at from agency.invoices where status <> 'draft' order by created_at desc limit 50`,
