@@ -1,117 +1,117 @@
 {
-  "at": "2026-11-30T05:47:24.631Z",
+  "at": "2026-11-30T07:31:45.042Z",
   "base": "http://127.0.0.1:3000",
-  "run": "uipfe",
+  "run": "y8v6t",
   "results": [
     {
       "name": "unauthenticated: every private route redirects to sign-in; private APIs return 401",
       "ok": true,
-      "ms": 1203
+      "ms": 1401
     },
     {
       "name": "sign-in page is branded, offers setup while no Super Admin exists, and has forgot-password",
       "ok": true,
-      "ms": 682
+      "ms": 778
     },
     {
       "name": "setup rejects a wrong key",
       "ok": true,
-      "ms": 809
+      "ms": 830
     },
     {
       "name": "first Super Admin is created with the setup key and lands on the dashboard",
       "ok": true,
-      "ms": 1362
+      "ms": 1462
     },
     {
       "name": "setup is locked after the first owner (page and server)",
       "ok": true,
-      "ms": 236
+      "ms": 297
     },
     {
       "name": "a second owner cannot be created even directly in the database",
       "ok": true,
-      "ms": 17
+      "ms": 20
     },
     {
       "name": "wrong password is rejected with a generic message; repeated attempts are rate-limited",
       "ok": true,
-      "ms": 2166
+      "ms": 2312
     },
     {
       "name": "session cookie is HttpOnly, SameSite=Lax and replaced at sign-in (no fixation)",
       "ok": true,
-      "ms": 273
+      "ms": 296
     },
     {
       "name": "Super Admin adds an Agency Admin; first sign-in forces a new password",
       "ok": true,
-      "ms": 1568
+      "ms": 1686
     },
     {
       "name": "Agency Admin: manages team and sees audit log, but not Super Admin areas",
       "ok": true,
-      "ms": 1082
+      "ms": 1065
     },
     {
       "name": "Agency Team Member: client work only, no team management or audit log",
       "ok": true,
-      "ms": 654
+      "ms": 629
     },
     {
       "name": "Super Admin creates a client with a Client Admin and a Client Team Member",
       "ok": true,
-      "ms": 1382
+      "ms": 1510
     },
     {
       "name": "Client Team Member: own portal, read-only, no billing; staff pages blocked",
       "ok": true,
-      "ms": 1362
+      "ms": 1315
     },
     {
       "name": "Client Admin: own portal with billing",
       "ok": true,
-      "ms": 637
+      "ms": 574
     },
     {
       "name": "admin password reset signs the user out and forces a new password",
       "ok": true,
-      "ms": 1384
+      "ms": 1373
     },
     {
       "name": "sign out everywhere ends every session of the user",
       "ok": true,
-      "ms": 1156
+      "ms": 1094
     },
     {
       "name": "expired sessions are rejected",
       "ok": true,
-      "ms": 355
+      "ms": 363
     },
     {
       "name": "forgot password: honest when email is not configured; reset page rejects a bad token",
       "ok": true,
-      "ms": 911
+      "ms": 893
     },
     {
       "name": "integrations: Super Admin switches a tool off and on; status is honest",
       "ok": true,
-      "ms": 1512
+      "ms": 1445
     },
     {
       "name": "logout, then sign in again",
       "ok": true,
-      "ms": 552
+      "ms": 553
     },
     {
       "name": "mobile: sign-in, dashboard and leads fit a phone screen",
       "ok": true,
-      "ms": 4391
+      "ms": 4526
     },
     {
       "name": "no uncaught page errors or CSP violations",
       "ok": true,
-      "ms": 0
+      "ms": 1
     }
   ]
 }

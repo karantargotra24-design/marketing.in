@@ -40,7 +40,9 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
 
 (async () => {
   expect(SETUP_TOKEN && SETUP_TOKEN.length >= 24, "Set SETUP_TOKEN (the server's one-time setup key)");
-  const browser = await chromium.launch();
+  // Behind an egress proxy (cloud test runner), route browser + API calls through it for remote targets.
+  const remote = !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(BASE);
+  const browser = await chromium.launch(remote && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -135,6 +137,7 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
       await login(p, admin.email, admin.pw); await p.waitForURL(/\/change-password/);
       await shot(p, "43-forced-password-change");
       await p.goto(`${BASE}/leads`); await p.waitForURL(/\/change-password/); // cannot skip
+      const exp = await p.request.get(`${BASE}/api/leads/export`); expect(exp.status() === 403, `export before password change must be 403, got ${exp.status()}`);
       await p.fill("input[name=current]", admin.pw); await p.fill("input[name=next]", `${admin.pw}-own`); await p.fill("input[name=confirm]", `${admin.pw}-own`);
       await p.click("button[type=submit]"); await p.waitForURL(/\/dashboard/);
       await c.close();

@@ -1,6 +1,6 @@
 # Production launch checklist: gated
 
-Status today: **READY FOR STAGING.** Gates 1 and 5 are complete. Gate 2 is mostly complete, pending your hPanel access. Everything from Gate 3 onwards needs your approval or credentials.
+Status today (30 Nov, Phase 4): **DATABASE NOT CONNECTED on staging** (`DATABASE_URL` missing in hPanel). Earlier status: **READY FOR STAGING.** Gates 1 and 5 are complete. Gate 2 is mostly complete, pending your hPanel access. Everything from Gate 3 onwards needs your approval or credentials.
 
 ## Gate 1: Audit ✅
 
@@ -25,13 +25,23 @@ Status today: **READY FOR STAGING.** Gates 1 and 5 are complete. Gate 2 is mostl
   - HTTPS, HSTS, CSP and frame headers verified live.
   - Env vars set: APP_URL, SESSION_SECRET, CRON_SECRET, HEALTH_TOKEN.
 - [ ] **You:** add `DATABASE_URL` in hPanel for this site (Supabase growth-os-staging → Connect → **Transaction pooler**, port 6543; IPv4-compatible). Then health must show `db: up` (closes M1).
-- [ ] **You:** paste the staging pooler URL (Supabase → growth-os-staging → Connect → Transaction pooler) into hPanel env vars as `DATABASE_URL`. Never in chat.
+
+## Gate 2b: Phase 4 (done unless noted)
+
+- [x] Five roles, one-time Super Admin setup, forced password change, admin reset, sign out everywhere, password reset (email-gated) (AUTHENTICATION.md).
+- [x] Integration Center: honest statuses and on/off switch (INTEGRATION_STATUS.md).
+- [x] Staging DB: migration 5 applied; RLS catalog + roles suites pass on real Supabase; placeholder owner removed so `/setup` is open.
+- [x] Staging app redeployed (`build:webpack` stored as the default build script); `SETUP_TOKEN` set.
+- [ ] **You:** add `DATABASE_URL` (Supabase growth-os-staging → Connect → Transaction pooler) in hPanel. Then I verify `db: up` and run all 4 browser suites live.
+- [ ] **You:** create your Super Admin at `/setup` with the setup key (private file), then remove `SETUP_TOKEN`.
+- [ ] **You decide:** hosting renewal (expires 13 Dec; sites are offline until renewal; 30-day reactivation window).
+- [ ] **You approve:** permanent domain `growth.scapemedia.in` (`crm.scapemedia.in` is the live existing CRM).
 
 ## Gate 3: Infrastructure (needs approval)
 
 - [ ] Resume Supabase `marketing-os` (free tier pauses after inactivity; Pro plan avoids pausing and adds backups).
-- [ ] Backup → `db:migrate` (4 migrations) → `test:rls` → `db:bootstrap` owner.
-- [ ] Create `os.scapemedia.in` Node.js app; SSL + Force HTTPS.
+- [ ] Backup → `db:migrate` (5 migrations) → `test:rls` (6 suites) → first owner via `/setup` with a one-time `SETUP_TOKEN`.
+- [ ] Create `growth.scapemedia.in` Node.js app (once approved); SSL + Force HTTPS; build script `build:webpack`.
 - [ ] Set the required env vars (DEPLOYMENT.md §3).
 - [ ] Hostinger cron every 15 minutes → `/api/cron`.
 

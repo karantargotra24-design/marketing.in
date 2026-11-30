@@ -71,3 +71,52 @@ The open conditions are:
    - Create `os.scapemedia.in` (DNS record inside the Hostinger zone), SSL + Force HTTPS.
    - Deploy, add the cron job, bootstrap the owner.
 5. `scapemedia.in`, `crm.scapemedia.in` and their database stay untouched throughout.
+
+## 9. Subscription expiry: what actually happens (researched 30 Nov 2026)
+
+**Our account:** the API reports "Unlimited Web Hosting" (order `1010345655`) as **non_renewing**, expiring **13 Dec 2026**. You plan to decide after 30 Dec. Nothing was renewed or purchased.
+
+**Hostinger's own help pages:**
+- **Expired, unpaid plan:** websites **stop working at expiry**. In hPanel only "add tag" and "delete site" remain. Renewing brings the websites back automatically.
+- **Reactivation window:** a plan can be reactivated **within 30 days of expiry**. That's roughly until 12 Jan 2027 for a 13 Dec expiry.
+- **Backups:** downloadable only while the plan is in Expired status (those 30 days).
+  - **After 30 days** the plan is permanently deleted, can't be restored, and its backups are gone.
+  - One Hostinger guide mentions that Customer Success *may* provide a file backup up to 90 days after expiry. That is support-dependent, not guaranteed.
+- **Email:** stored separately. Reactivating the hosting doesn't restore email. Your Business Email subscriptions are separate items.
+- **Termination:** deletes all associated data (files, databases, email). Hostinger recommends downloading backups first.
+
+**What that means if you renew on 30 Dec:**
+
+| Item | 13 Dec → 30 Dec | After renewing on 30 Dec |
+|---|---|---|
+| `scapemedia.in`, `crm.scapemedia.in`, `pahadiorigin.com` | **Offline** | Restored automatically (within the 30-day window) |
+| Growth OS staging site | **Offline** | Restored; the app needs a restart/redeploy |
+| Growth OS data | **Unaffected**: it lives in Supabase, not Hostinger | — |
+| Hostinger MySQL `…_crmapp` (existing CRM) | Unreachable | Restored with the plan |
+
+**Before 13 Dec (no purchase needed):**
+1. Download hPanel backups of files and databases for all sites, especially the existing CRM's MySQL database.
+2. Keep the Growth OS backup routine running against Supabase (`scripts/backup.sh`).
+3. If ~17 days of downtime for scapemedia.in is not acceptable, renew before 13 Dec instead. That's your call.
+
+Sources:
+- [What to do if your hosting plan becomes inactive](https://www.hostinger.com/support/4146981-what-to-do-if-your-hosting-plan-becomes-inactive-at-hostinger/)
+- [How to reactivate an expired hosting plan](https://www.hostinger.com/support/8291133-how-to-restore-an-expired-hosting-plan-in-hostinger/)
+- [How to download backups](https://www.hostinger.com/support/5981435-how-to-download-backups-at-hostinger/)
+- [Manual internal migration (90-day note)](https://www.hostinger.com/support/how-to-migrate-an-internal-website-manually-at-hostinger/)
+- [Hosting agreement](https://www.hostinger.com/legal/hosting-agreement)
+
+## 10. Permanent domain: `crm.scapemedia.in` is taken
+
+Read-only audit, 30 Nov:
+- **What's there:** `crm.scapemedia.in` is a **live, separate application**, a JavaScript single-page app titled "ScapeMedia CRM — Conversational Marketing OS".
+- **How it's served:** through Hostinger's CDN (`ALIAS` record), from `public_html/crm`, with its own MySQL database (`…_crmapp`).
+- **Decision:** using that name for the Growth OS would replace or disconnect it, so **it must not be used**.
+- **Free alternatives (public DNS: no record):** **`growth.scapemedia.in`** (recommended), `os.scapemedia.in`.
+- **To go live:**
+  1. You approve the name.
+  2. Create a Node.js website for that subdomain in hPanel. This adds one record inside the existing Hostinger DNS zone and touches no other record.
+  3. Enable SSL and Force HTTPS.
+  4. Set the production environment variables.
+  5. Deploy the same archive with build script `build:webpack`.
+- **Nothing has been changed in DNS.**

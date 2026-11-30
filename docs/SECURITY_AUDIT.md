@@ -44,13 +44,41 @@ Date: 30 Nov 2026 · Scope: the code on branch `ccr-f9efde9b-s15aac`, tested as 
 
 | ID | Severity | Finding | Plan |
 |---|---|---|---|
-| M1 | Medium | **Outbound database connectivity from Hostinger isn't verified.** Shared and managed hosting may restrict outbound ports 5432/6543 to Supabase. If they're blocked, the app can't run there. | Gate 2 staging test: deploy only the `/api/health` check to a staging subdomain and confirm `db: up`. Needs your approval. |
+| M1 | Medium | **(Still open, 30 Nov: staging app deployed; `DATABASE_URL` not yet set.)** **Outbound database connectivity from Hostinger isn't verified.** Shared and managed hosting may restrict outbound ports 5432/6543 to Supabase. If they're blocked, the app can't run there. | Gate 2 staging test: deploy only the `/api/health` check to a staging subdomain and confirm `db: up`. Needs your approval. |
 | M2 | Medium | Hostinger's limits (120 s request timeout, one process, no background workers) are documented by Hostinger but not yet observed on your account. | The scheduler is now time-budgeted (≤ 90 s, resumable). Verify on staging. |
 | L1 | Low | Rate limits are in memory (one Node process on Hostinger, so they work; they would weaken if scaled to several instances). | Accept for the pilot. |
 | L2 | Low | The style CSP keeps `'unsafe-inline'` (only inline `style` attributes; there's no user-controlled CSS). | Accept. |
-| L3 | Low | No 2FA for staff. | Next phase. |
+| L3 | Low | No 2FA for staff. | Next phase. Mitigated by forced password change, admin reset and sign-out-everywhere. |
 | L4 | Low | `job_runs` and system `error_events` are global across agencies (no tenant data in them). | Accept while there's one agency. |
 | L5 | Low | AI prompt injection: lead text is passed to the model. Output is shown as text only, and agents can't act, so the impact is limited to misleading text. | Accept; staff review AI notes. |
+
+## Phase 4 review (30 Nov 2026): authentication and roles
+
+Scope: commit `7fb7943` plus fix:
+- one-time Super Admin setup,
+- five roles in code and RLS,
+- forced password change,
+- reset tokens,
+- admin password reset,
+- sign out everywhere,
+- session fixation,
+- integration on/off.
+
+Method: the installed `security-review` skill checklist (authn/authz bypass, privilege escalation, session flaws, injection, secrets, data exposure), applied by hand. The automated sub-agent run stopped on a usage limit, so it isn't counted.
+
+| Check | Result |
+|---|---|
+| Agency Admin → Super Admin escalation | Blocked. `team.ts` refuses admin→admin/owner actions; role changes are owner-only; `profiles` update RLS stays owner-only; a unique index allows one owner per agency. Tested (rls_roles + auth e2e). |
+| Member/client calling admin or owner server actions directly | Blocked server-side (`requireAdmin` / `requireOwner` in every action), plus RLS. |
+| Client Team Member reaching billing or approvals | Blocked in RLS (`my_admin_client_ids`) and in the review function; the page redirects. Tested. |
+| Setup abuse after an owner exists / without key | Refused server-side (owner check inside an advisory-locked transaction; constant-time key check; rate-limited). Tested. |
+| Cross-agency IDs (client logins, resets, disable) | Every target is checked against the actor's agency. |
+| Reset tokens | 256-bit random, stored as SHA-256, 30-minute expiry, single use, link built from `APP_URL` (not the Host header), same reply for unknown emails. |
+| Session fixation | Fresh token at sign-in; the pre-existing cookie's session is deleted. Tested. |
+| Secrets in logs | None: passwords and tokens are never logged; the audit log stores actions, not values. |
+| **Found and fixed:** CSV export allowed before the forced password change | **Low.** `/api/leads/export` read the session directly, so a login still on a temporary password could export before changing it. It now returns 403; an e2e assertion covers it. |
+
+**Result: no Critical, High or Medium findings in Phase 4.** One Low was found and fixed. Dependency audit: 0 vulnerabilities.
 
 ## Privileged database access review (`asSystem`, RLS bypass)
 

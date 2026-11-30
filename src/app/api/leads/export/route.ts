@@ -6,7 +6,7 @@ import { toCsv } from "@/services/csv";
 
 export async function GET(req: Request) {
   const u = await getSessionUser();
-  if (!u || !isStaff(u)) return new Response("Not allowed", { status: 403 });
+  if (!u || !isStaff(u) || u.mustChangePassword) return new Response("Not allowed", { status: 403 }); // temporary passwords must be replaced first
   const sp = new URL(req.url).searchParams;
   const id = (k: string) => { const v = sp.get(k); return v && /^[0-9a-f-]{36}$/.test(v) ? v : undefined; };
   const leads = await asUser(u.userId, async (tx) => {

@@ -1,0 +1,8 @@
+{
+  "domain": "engaged-slateblue-quetzal-61.hostingersite.com",
+  "username": "u635513365",
+  "type": "nodejs",
+  "build_script": "build:webpack",
+  "node_version": 22,
+  "note": "Staging. Production will be a separate website (growth.scapemedia.in, pending approval)."
+}

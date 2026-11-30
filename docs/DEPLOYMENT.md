@@ -1,4 +1,4 @@
-# Deploying ScapeMedia Growth OS on Hostinger (`os.scapemedia.in`)
+# Deploying ScapeMedia Growth OS on Hostinger (`growth.scapemedia.in` recommended; `crm.scapemedia.in` is taken by the existing CRM)
 
 **Hosting policy: Hostinger only.**
 
@@ -53,6 +53,7 @@ See [HOSTINGER_ACCOUNT_AUDIT.md](HOSTINGER_ACCOUNT_AUDIT.md).
 | `APP_URL` | ✅ | `https://os.scapemedia.in` (must be https) |
 | `CRON_SECRET` | ✅ | 16+ characters |
 | `HEALTH_TOKEN` | Recommended | Detailed `/api/health` for uptime monitoring |
+| `SETUP_TOKEN` | Only for first setup | 24+ random characters. Opens `/setup` until the first Super Admin exists, then it is ignored; remove it afterwards. See AUTHENTICATION.md |
 | `ANTHROPIC_API_KEY` | Optional | AI agents |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `META_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_INBOUND_CLIENT_ID` | Optional | The code reads `WHATSAPP_TOKEN` (not `WHATSAPP_ACCESS_TOKEN`) |
 | `META_ACCESS_TOKEN` (+ optional `META_GRAPH_BASE`) | Optional | Ads sync |

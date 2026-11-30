@@ -20,6 +20,31 @@ Date: 30 Nov 2026.
 | Inbound lead webhook (built in) | ✅ JSON/form, consent capture, duplicate merge | ✅ | n/a (our own endpoint) | **Working** |
 | CSV import/export (built in) | ✅ Duplicate merge, formula-safe export | ✅ | n/a | **Working** |
 
+## Integration Center (Phase 4): honest statuses and on/off control
+
+Integrations → each card shows one status, derived from server environment plus the last live test. Credentials alone never count as a connection.
+
+| Status | Meaning |
+|---|---|
+| Built in · working | Our own feature (lead webhook, CSV, outbound webhooks) |
+| Credentials required | None of the required server variables are set |
+| Configuration incomplete | Some, but not all, required variables are set |
+| Not connected · run a test | All variables set; no live test yet |
+| Test failed | The last read-only call to the provider failed (error shown) |
+| Connected | The last read-only call to the provider succeeded (time of last success shown) |
+| Disabled | Switched off by the Super Admin |
+
+- **Test connection:** Super Admin only, rate-limited. Makes a real **read-only** call (e.g. Razorpay `GET /payments?count=1`, Resend `GET /domains`); nothing is sent or charged.
+- **Switch off/on:** Super Admin only, audited. When off, every path that would use the provider skips with a clear reason, and credentials stay untouched:
+  - WhatsApp and email sends (logged as skipped),
+  - AI replies and qualification,
+  - voice calls,
+  - Meta/Google ads sync (sync run logged as skipped),
+  - Razorpay plan, subscription and invoice links (invoices are saved locally instead).
+- **Every integration is optional.** With none configured, the full CRM, CSV import/export, lead webhook, tasks, automations (non-messaging steps), reports and client portal all work. Verified: all 4 browser suites run with zero provider credentials.
+
+**Live status on 30 Nov 2026:** no provider credentials are configured on staging, so every provider honestly shows **Credentials required**. No real-provider test has been run, and none is claimed.
+
 ## How to bring each one live (in this order for the pilot)
 
 1. **Anthropic:**

@@ -84,6 +84,27 @@ where n.nspname = 'agency' and c.relkind = 'r';
 - `tests/e2e/pilot.e2e.cjs`: a rival dealership's portal can't see the pilot's report, leads or export.
 - `tests/e2e/growth-os.e2e.cjs`: client and member restrictions.
 
+## Phase 4 changes (migration `20261202000001_roles_auth.sql`, 30 Nov 2026)
+
+There are still **32 tables, 32/32 with RLS**: no table was added. The changes are policy-only:
+
+| Policy / function | Before | After |
+|---|---|---|
+| `agency.is_staff()` | owner, member | owner, **admin**, member |
+| `agency.is_admin()` (new) | — | owner or admin |
+| `agency.my_admin_client_ids()` (new) | — | clients where the login is a **Client Admin** |
+| `agencies_update`, `clients_delete`, `audit_select` | owner | owner or Agency Admin |
+| `client_users` write | owner | owner or Agency Admin |
+| `invoices_select`, `client_subscriptions_select` (client side) | any client login | **Client Admin only** (Client Team Members see no billing) |
+| `client_review_post()` (content approval) | any client login | **Client Admin only** |
+| `profiles` | 3 roles | 4 roles + `must_change_password`; **unique index: one owner per agency** |
+| Owner-only (unchanged) | billing plans, billing events, integrations, AI agents, job runs, error events, AI usage | still **Super Admin only** |
+
+**Tests:**
+- New suite `supabase/tests/rls_roles.sql` covers: single owner, Agency Admin rights and limits, Team Member limits, Client Team Member with no invoices and no approvals, Client Admin with invoices and approvals.
+- Locally: **6/6 suites pass**.
+- On the **real staging Supabase** (`growth-os-staging`): catalog (32/32) and the roles suite both pass; the earlier 4 suites also passed there on 30 Nov.
+
 ## Production notes
 
 - **Never expose schema `agency` through Supabase's Data API** (Settings → API → Exposed schemas). The app uses direct SQL; exposing the schema would add an attack surface that isn't needed.
