@@ -1,6 +1,8 @@
 /* Phase 4 end-to-end test: first Super Admin setup, five roles, sessions, password flows, route protection,
    integration on/off. Runs against a workspace with NO owner yet (setup must be open).
    Usage: BASE_URL=… SETUP_TOKEN=… [DATABASE_URL=…] node tests/e2e/auth.e2e.cjs
+   Existing-owner mode (setup already locked, e.g. live staging): BASE_URL=… OWNER_EMAIL=… OWNER_PASSWORD=… node …
+   (a test Super Admin in an isolated test workspace; the setup-creation steps are then reported as SKIPPED).
    Without DATABASE_URL the two steps that need direct database access (session expiry, setup-race check) are
    reported as SKIPPED, never as passed. */
 const { chromium, devices } = require("playwright");
@@ -39,14 +41,15 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
   "/reports", "/billing", "/integrations", "/settings", "/settings?tab=system", "/portal", "/portal/billing", "/portal/content", "/change-password"];
 
 (async () => {
-  expect(SETUP_TOKEN && SETUP_TOKEN.length >= 24, "Set SETUP_TOKEN (the server's one-time setup key)");
+  const EXISTING = Boolean(process.env.OWNER_EMAIL && process.env.OWNER_PASSWORD);
+  expect(EXISTING || (SETUP_TOKEN && SETUP_TOKEN.length >= 24), "Set SETUP_TOKEN (fresh workspace) or OWNER_EMAIL + OWNER_PASSWORD (existing test owner)");
   // Behind an egress proxy (cloud test runner), route browser + API calls through it for remote targets.
   const remote = !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(BASE);
   const browser = await chromium.launch(remote && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  const owner = { email: `superadmin.${RUN}@scapemedia.test`, pw: `Owner-${RUN}-pass-2026` };
+  const owner = EXISTING ? { email: process.env.OWNER_EMAIL, pw: process.env.OWNER_PASSWORD } : { email: `superadmin.${RUN}@scapemedia.test`, pw: `Owner-${RUN}-pass-2026` };
   const admin = { email: `admin.${RUN}@scapemedia.test`, pw: `Admin-${RUN}-temp-01` };
   const member = { email: `member.${RUN}@scapemedia.test`, pw: `Member-${RUN}-temp-1` };
   const cAdmin = { email: `cadmin.${RUN}@client.test`, pw: `CAdmin-${RUN}-temp-1` };
@@ -81,6 +84,15 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
       }
     });
 
+    if (EXISTING) {
+      for (const n of ["admin sign-in offers setup while no Super Admin exists, and has forgot-password", "setup rejects a wrong key",
+        "first Super Admin is created with the setup key and lands on the dashboard"]) skip(n, "one-time setup is already completed and locked here; it is never reopened");
+      await step("existing Super Admin signs in through ADMIN LOGIN and lands on the dashboard", async () => {
+        await login(page, owner.email, owner.pw, "admin"); await page.waitForURL(/\/dashboard/, { timeout: 20000 });
+        await page.goto(`${BASE}/login/admin`); await page.waitForURL(/\/dashboard/); // signed-in users are not shown a login form
+        await shot(page, "42-owner-dashboard");
+      });
+    } else {
     await step("admin sign-in offers setup while no Super Admin exists, and has forgot-password", async () => {
       await page.goto(`${BASE}/login/admin`);
       await page.getByRole("link", { name: "Create the Super Admin" }).waitFor();
@@ -88,19 +100,27 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
       await shot(page, "40-login");
     });
 
-    await step("setup rejects a wrong key", async () => {
+      await step("setup rejects a wrong key", async () => {
       await page.goto(`${BASE}/setup`); await shot(page, "41-owner-setup");
       await page.fill("input[name=setupToken]", "x".repeat(32)); await page.fill("input[name=fullName]", "Wrong Key");
       await page.fill("input[name=email]", `wrong.${RUN}@scapemedia.test`); await page.fill("input[name=password]", owner.pw); await page.fill("input[name=confirm]", owner.pw);
       await page.click("button[type=submit]"); await page.getByText("Setup key is not valid").waitFor();
     });
 
-    await step("first Super Admin is created with the setup key and lands on the dashboard", async () => {
+      await step("first Super Admin is created with the setup key and lands on the dashboard", async () => {
       await page.goto(`${BASE}/setup`);
       await page.fill("input[name=setupToken]", SETUP_TOKEN); await page.fill("input[name=agencyName]", `ScapeMedia (test ${RUN})`); await page.fill("input[name=fullName]", "Test Super Admin");
       await page.fill("input[name=email]", owner.email); await page.fill("input[name=password]", owner.pw); await page.fill("input[name=confirm]", owner.pw);
       await page.click("button[type=submit]"); await page.waitForURL(/\/dashboard/, { timeout: 20000 });
       await shot(page, "42-owner-dashboard");
+    });
+
+    }
+
+    await step("workspace isolation: only this workspace's people are visible", async () => {
+      await page.goto(`${BASE}/settings`); await page.locator("table.tbl").waitFor();
+      const emails = (await page.locator("table.tbl tbody tr td:nth-child(2)").allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+      expect(emails.length >= 1 && emails.every((e) => /\.(test|invalid)$/.test(e)), `unexpected people visible: ${emails.filter((e) => !/\.(test|invalid)$/.test(e)).length}`);
     });
 
     await step("setup is locked after the first owner (page and server)", async () => {

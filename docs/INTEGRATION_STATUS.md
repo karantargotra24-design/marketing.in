@@ -45,6 +45,28 @@ Integrations → each card shows one status, derived from server environment plu
 
 **Live status on 30 Nov 2026:** no provider credentials are configured on staging, so every provider honestly shows **Credentials required**. No real-provider test has been run, and none is claimed.
 
+## Phase 6 re-check (30 Nov 2026, live staging)
+
+| Integration | Exists in code? | Credentials on staging | Live status shown | Real-provider test |
+|---|---|---|---|---|
+| Meta Ads (Marketing API) | ✅ sync + CSV import | None | Credentials required | Not possible |
+| Facebook Pages (organic) | ❌ Not implemented | — | — | — |
+| Instagram (organic) | ❌ Not implemented | — | — | — |
+| WhatsApp Business (Cloud API) | ✅ | None | Credentials required | Not possible |
+| Google Ads API | ✅ sync + CSV import | None | Credentials required | Not possible |
+| Google Analytics 4 | ❌ Planned only (card shows "Planned") | — | Planned | — |
+| Email (Resend) | ✅ | None | Credentials required | Not possible |
+| Payments (Razorpay) | ✅ | None | Credentials required | Not possible |
+| Anthropic (AI) | ✅ | None | Credentials required | Not possible |
+| ElevenLabs (voice) | ✅ | None | Credentials required | Not possible |
+| Webhooks: inbound lead (built in) | ✅ | n/a | Built in · working | **Verified live** (lead created, scored, assigned) |
+| Webhooks: provider inbound | ✅ | No secrets | — | **Fail closed live** (503/403) |
+| Outbound webhooks (to Zapier/Make/your server) | ✅ automation action | Optional signing secret | Built in | Verified locally |
+| Third-party CRM sync (HubSpot, Zoho …) | ❌ Not implemented (outbound webhooks can feed them) | — | — | — |
+
+- **Live:** the core suite asserted **nothing shows Connected** without a passed live test. The auth suite switched WhatsApp **off → Disabled → on** live.
+- **No real message, email, payment, ad change or call was made.**
+
 ## How to bring each one live (in this order for the pilot)
 
 1. **Anthropic:**

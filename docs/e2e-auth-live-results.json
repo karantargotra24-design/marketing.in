@@ -1,42 +1,55 @@
 {
-  "at": "2026-11-30T09:02:12.062Z",
+  "at": "2026-11-30T10:49:29.774Z",
   "base": "https://engaged-slateblue-quetzal-61.hostingersite.com",
-  "run": "1cuo2",
+  "run": "577wi",
   "results": [
     {
       "name": "unauthenticated: every private route redirects to sign-in; private APIs return 401",
       "ok": true,
-      "ms": 19314
+      "ms": 19600
     },
     {
       "name": "login screen offers exactly ADMIN LOGIN and CLIENT LOGIN, each opening its own sign-in",
       "ok": true,
-      "ms": 4484
+      "ms": 4188
     },
     {
       "name": "unauthenticated deep links open the matching login",
       "ok": true,
-      "ms": 3022
+      "ms": 3596
     },
     {
       "name": "admin sign-in offers setup while no Super Admin exists, and has forgot-password",
       "ok": true,
-      "ms": 1844
+      "skipped": true,
+      "reason": "one-time setup is already completed and locked here; it is never reopened"
     },
     {
       "name": "setup rejects a wrong key",
       "ok": true,
-      "ms": 2180
+      "skipped": true,
+      "reason": "one-time setup is already completed and locked here; it is never reopened"
     },
     {
       "name": "first Super Admin is created with the setup key and lands on the dashboard",
       "ok": true,
-      "ms": 6413
+      "skipped": true,
+      "reason": "one-time setup is already completed and locked here; it is never reopened"
+    },
+    {
+      "name": "existing Super Admin signs in through ADMIN LOGIN and lands on the dashboard",
+      "ok": true,
+      "ms": 7459
+    },
+    {
+      "name": "workspace isolation: only this workspace's people are visible",
+      "ok": true,
+      "ms": 906
     },
     {
       "name": "setup is locked after the first owner (page and server)",
       "ok": true,
-      "ms": 2262
+      "ms": 2431
     },
     {
       "name": "a second owner cannot be created even directly in the database",
@@ -47,47 +60,47 @@
     {
       "name": "wrong password is rejected with a generic message; repeated attempts are rate-limited",
       "ok": true,
-      "ms": 49205
+      "ms": 42609
     },
     {
       "name": "session cookie is HttpOnly, SameSite=Lax and replaced at sign-in (no fixation)",
       "ok": true,
-      "ms": 4416
+      "ms": 3539
     },
     {
       "name": "Super Admin adds an Agency Admin; first sign-in forces a new password",
       "ok": true,
-      "ms": 11215
+      "ms": 9541
     },
     {
       "name": "Agency Admin: manages team and sees audit log, but not Super Admin areas",
       "ok": true,
-      "ms": 9019
+      "ms": 8561
     },
     {
       "name": "Agency Team Member: client work only, no team management or audit log",
       "ok": true,
-      "ms": 8015
+      "ms": 6191
     },
     {
       "name": "Super Admin creates a client with a Client Admin and a Client Team Member",
       "ok": true,
-      "ms": 9009
+      "ms": 8107
     },
     {
       "name": "Client Team Member: own portal, read-only, no billing; staff pages blocked",
       "ok": true,
-      "ms": 12727
+      "ms": 14042
     },
     {
       "name": "Client Admin: own portal with billing",
       "ok": true,
-      "ms": 5662
+      "ms": 5493
     },
     {
       "name": "wrong portal is rejected server-side: client at ADMIN LOGIN, admin at CLIENT LOGIN",
       "ok": true,
-      "ms": 20130
+      "ms": 17440
     },
     {
       "name": "a session is valid only for the portal it was created through",
@@ -98,12 +111,12 @@
     {
       "name": "admin password reset signs the user out and forces a new password",
       "ok": true,
-      "ms": 12055
+      "ms": 9300
     },
     {
       "name": "sign out everywhere ends every session of the user",
       "ok": true,
-      "ms": 10772
+      "ms": 9944
     },
     {
       "name": "expired sessions are rejected",
@@ -114,22 +127,22 @@
     {
       "name": "forgot password: honest when email is not configured; reset page rejects a bad token",
       "ok": true,
-      "ms": 4344
+      "ms": 4122
     },
     {
       "name": "integrations: Super Admin switches a tool off and on; status is honest",
       "ok": true,
-      "ms": 6203
+      "ms": 6216
     },
     {
       "name": "logout, then sign in again",
       "ok": true,
-      "ms": 4050
+      "ms": 4351
     },
     {
       "name": "mobile: sign-in, dashboard and leads fit a phone screen",
       "ok": true,
-      "ms": 20615
+      "ms": 21350
     },
     {
       "name": "no uncaught page errors or CSP violations",
