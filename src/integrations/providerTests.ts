@@ -19,6 +19,7 @@ export const PROVIDER_ENV: Record<string, { required: string[]; optional: string
   google_ads: { required: ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"], optional: ["GOOGLE_ADS_LOGIN_CUSTOMER_ID"] },
   razorpay: { required: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"], optional: ["RAZORPAY_WEBHOOK_SECRET"] },
   voice: { required: ["ELEVENLABS_API_KEY", "ELEVENLABS_PHONE_NUMBER_ID"], optional: ["ELEVENLABS_WEBHOOK_SECRET"] },
+  outbound_webhook: { required: ["OUTBOUND_WEBHOOK_SECRET"], optional: [] },
 };
 
 /** Values that must never appear in a stored or displayed result. */

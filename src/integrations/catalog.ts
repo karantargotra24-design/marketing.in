@@ -1,5 +1,6 @@
 import "server-only";
 import { hasEnv } from "@/lib/env";
+import { outboundSecret } from "./webhookSigning";
 import { runProviderTest, type TestResult } from "./providerTests";
 
 /** Derived from server env only. "incomplete" = some but not all required variables are set. */
@@ -24,9 +25,10 @@ export function integrationCatalog(): Integration[] {
       usedBy: "CRM, Automation Studio", setup: "Copy the client's webhook URL from Clients → client → Settings." },
     { id: "csv", steps: ["Leads → Import CSV for leads; Marketing → Import report CSV for Meta/Google Ads exports.", "Leads → Export downloads a formula-safe CSV."], name: "CSV import / export", category: "Data", status: "built_in", envVars: [], testable: false,
       description: "Import leads and Meta/Google Ads Manager exports; export leads to CSV (formula-safe).", usedBy: "CRM, Marketing", setup: "No setup." },
-    { id: "outbound_webhook", steps: ["Automation Studio → add a 'Send webhook' action with your HTTPS URL (Zapier/Make catch hook, Apps Script, your server).", "Optional: set OUTBOUND_WEBHOOK_SECRET in hPanel; receivers verify X-ScapeOS-Signature = HMAC-SHA256(body, secret).", "Use 'Send test webhook' below to check delivery with a sample payload (no real lead data)."], name: "Outbound webhooks", category: "Automation", status: "built_in", envVars: ["OUTBOUND_WEBHOOK_SECRET (optional, signs requests)"], testable: false,
-      description: "Automation action that POSTs lead data to any HTTPS URL (Google Sheets via Apps Script, Zapier, Make, your own server).",
-      usedBy: "Automation Studio", setup: "Add a 'Send webhook' action. Set OUTBOUND_WEBHOOK_SECRET to sign payloads." },
+    { id: "outbound_webhook", steps: ["Generate a random secret of at least 32 characters (e.g. your password manager's generator, letters and digits) and keep a copy in your password manager.", "hPanel → Websites → this site → Node.js → Environment variables: add OUTBOUND_WEBHOOK_SECRET, save (the app restarts).", "Press 'Send test webhook' with the URL empty: the built-in receiver verifies the signature, and the card turns Connected only if it matches.", "In Automation Studio, add a 'Send webhook' action. Receivers must verify X-ScapeOS-Signature (see docs/INTEGRATION_SETUP_GUIDE.md) and reject unsigned or stale requests."], name: "Outbound webhooks", category: "Automation",
+      status: outboundSecret() ? "configured" : hasEnv("OUTBOUND_WEBHOOK_SECRET") ? "incomplete" : "not_configured", envVars: ["OUTBOUND_WEBHOOK_SECRET (32+ characters)"], testable: false,
+      description: "Automation action that POSTs lead data to any HTTPS URL (Google Sheets via Apps Script, Zapier, Make, your own server). Always signed (HMAC-SHA256 with timestamp); never sent unsigned.",
+      usedBy: "Automation Studio", setup: "Set OUTBOUND_WEBHOOK_SECRET, then send a test. Receivers verify X-ScapeOS-Timestamp + X-ScapeOS-Signature.", webhook: "/api/webhooks/outbound-verify" },
     { id: "anthropic", steps: ["console.anthropic.com → Settings → API keys → Create key (name it for this server).", "Settings → Limits: set a monthly spend limit.", "hPanel → Websites → this site → Node.js → Environment variables: add ANTHROPIC_API_KEY, save (the app restarts).", "Come back here and press Test connection."], name: "Anthropic Claude", category: "AI models", status: env("ANTHROPIC_API_KEY"), envVars: ["ANTHROPIC_API_KEY"], testable: true,
       description: "Powers the AI Intelligence Center agents and the AI lead-qualification automation step.", usedBy: "AI Center, Automation Studio",
       setup: "Create a key at console.anthropic.com → API keys, then set ANTHROPIC_API_KEY on the server.", docs: "https://docs.claude.com" },

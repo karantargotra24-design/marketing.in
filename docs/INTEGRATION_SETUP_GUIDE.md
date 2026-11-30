@@ -111,14 +111,41 @@
 | **Rule** | Legal review of TRAI/DLT and consent before any real call |
 | **Docs** | https://elevenlabs.io/docs/agents-platform/overview |
 
-## Built-in integrations (no credentials)
+## Built-in integrations
 
 - **Inbound lead webhook:** copy the URL from Clients → client → Settings.
 - **CSV:** Leads → Import / Export; Marketing → Import report CSV.
-- **Outbound webhooks:**
-  - Automation action "Send webhook".
-  - Optional `OUTBOUND_WEBHOOK_SECRET` signs payloads (`X-ScapeOS-Signature` = HMAC-SHA256 of the body).
-  - **Send test webhook** on the card checks delivery with a sample payload.
+
+### Outbound webhooks (signing secret required)
+
+Webhooks are **never sent unsigned**. Without `OUTBOUND_WEBHOOK_SECRET` (32+ characters):
+- the automation "Send webhook" step fails with a clear reason;
+- **Send test webhook** is refused.
+
+1. Generate a random secret of at least 32 characters (e.g. your password manager's generator). Keep a copy there: your receivers need it.
+2. hPanel → Node.js → Environment variables → add `OUTBOUND_WEBHOOK_SECRET` → Save.
+3. Integrations → Outbound webhooks → **Send test webhook** with the URL left empty. The built-in receiver (`{APP_URL}/api/webhooks/outbound-verify`) checks the signature exactly as your receiver should. The card turns **Connected** only if it matches.
+
+Every request carries these headers:
+
+| Header | Value |
+|---|---|
+| `X-ScapeOS-Timestamp` | Unix seconds |
+| `X-ScapeOS-Signature` | `v1=` + hex HMAC-SHA256(secret, `"<timestamp>.<raw body>"`) |
+| `X-ScapeOS-Webhook-Id` | Unique ID, for de-duplication |
+
+**Receiver check (Node.js).** Verify against the **raw** body and reject anything older than 5 minutes:
+
+```js
+const crypto = require("crypto");
+function verify(secret, rawBody, ts, sig) {
+  if (!ts || !sig || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const expected = "v1=" + crypto.createHmac("sha256", secret).update(`${ts}.${rawBody}`).digest("hex");
+  return sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+}
+```
+
+Zapier/Make catch hooks can't verify signatures themselves. Use them only for non-sensitive data, or put a verifying step (your server or Apps Script) in front.
 
 ## Planned
 

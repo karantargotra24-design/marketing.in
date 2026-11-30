@@ -73,7 +73,7 @@ export default async function IntegrationsPage() {
                       <dt className="text-faint">Used by</dt><dd>{i.usedBy}</dd>
                       {i.envVars.length > 0 && <><dt className="text-faint">Server vars</dt><dd className="flex flex-wrap gap-1">{i.envVars.map((v) => <code key={v} className="rounded bg-surface-2 px-1.5 py-0.5 text-[11.5px]">{v}</code>)}</dd></>}
                       {st === "credentials_required" && missing(i.id).length > 0 && <><dt className="text-faint">Missing</dt><dd className="text-warn">{missing(i.id).join(", ")}</dd></>}
-                      {i.webhook && <><dt className="text-faint">Webhook URL</dt><dd><code className="break-all rounded bg-surface-2 px-1.5 py-0.5 text-[11.5px]">{appUrl}{i.webhook}</code></dd></>}
+                      {i.webhook && <><dt className="text-faint">{i.id === "outbound_webhook" ? "Signature check URL" : "Webhook URL"}</dt><dd><code className="break-all rounded bg-surface-2 px-1.5 py-0.5 text-[11.5px]">{appUrl}{i.webhook}</code></dd></>}
                       <dt className="text-faint">Setup</dt><dd>{i.setup}{i.docs && <> <a href={i.docs} target="_blank" rel="noopener noreferrer" className="underline">Docs</a></>}</dd>
                       {(i.testable || t?.last_tested_at) && <><dt className="text-faint">Last successful test</dt><dd>{t?.last_success_at ? formatDateTime(t.last_success_at) : "Never"}</dd></>}
                       {t?.last_tested_at && <><dt className="text-faint">Last test</dt><dd className={t.last_test_ok ? "text-good" : "text-bad"}>
@@ -97,7 +97,7 @@ export default async function IntegrationsPage() {
                         )}
                       </div>
                     )}
-                    {owner && i.id === "outbound_webhook" && <div className="mt-3"><TestWebhookForm /></div>}
+                    {owner && i.id === "outbound_webhook" && <div className="mt-3"><TestWebhookForm disabled={st === "credentials_required" || st === "disabled"} /></div>}
                   </Card>
                 );
               })}

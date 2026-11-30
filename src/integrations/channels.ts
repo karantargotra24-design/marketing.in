@@ -1,15 +1,19 @@
 import "server-only";
-import crypto from "node:crypto";
 import { postJsonSafely } from "./safeFetch";
+import { MIN_SECRET_LENGTH, outboundSecret, signedHeaders } from "./webhookSigning";
 
 export type SendResult = { status: "ok" | "failed" | "skipped"; detail: string };
 
-/** Signed outbound webhook. Receivers verify X-ScapeOS-Signature = HMAC-SHA256(body, OUTBOUND_WEBHOOK_SECRET). */
-export async function sendWebhook(url: string, payload: unknown): Promise<SendResult> {
-  const body = payload;
-  const secret = process.env.OUTBOUND_WEBHOOK_SECRET;
-  const headers: Record<string, string> = {};
-  if (secret) headers["x-scapeos-signature"] = crypto.createHmac("sha256", secret).update(JSON.stringify(body)).digest("hex");
-  const r = await postJsonSafely(url, body, headers);
+export const UNSIGNED_REFUSED = `Not sent: OUTBOUND_WEBHOOK_SECRET is not set (${MIN_SECRET_LENGTH}+ characters). Webhooks are only ever sent signed.`;
+
+/**
+ * Signed outbound webhook. Refuses to send without a signing secret (never sends unsigned).
+ * The exact bytes that are signed are the bytes sent; see webhookSigning.ts for the header format.
+ */
+export async function sendWebhook(url: string, payload: unknown, env: Record<string, string | undefined> = process.env): Promise<SendResult> {
+  const secret = outboundSecret(env);
+  if (!secret) return { status: "failed", detail: UNSIGNED_REFUSED };
+  const raw = JSON.stringify(payload);
+  const r = await postJsonSafely(url, raw, signedHeaders(secret, raw));
   return { status: r.ok ? "ok" : "failed", detail: r.detail };
 }

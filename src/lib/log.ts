@@ -34,3 +34,20 @@ export async function runJob<T extends Record<string, unknown>>(job: string, fn:
     return { error: msg };
   }
 }
+
+/**
+ * Atomically claims a periodic job so overlapping scheduler calls can't run it twice. Uses a transaction-scoped advisory lock
+ * (safe with the transaction pooler) around "last claim older than interval?" + insert. Returns a release function that drops
+ * the claim (call it when the job failed, so the next scheduler tick retries), or null when another run already holds it.
+ */
+export async function claimJob(job: string, intervalMs: number): Promise<null | (() => Promise<void>)> {
+  const name = `${job}.claim`;
+  const id = await asSystem(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${name}))`;
+    const [last] = await tx<{ at: Date | null }[]>`select max(created_at) as at from agency.job_runs where job = ${name} or (job = ${job} and status = 'success')`;
+    if (last?.at && Date.now() - new Date(last.at).getTime() < intervalMs) return null;
+    const [row] = await tx<{ id: number | string }[]>`insert into agency.job_runs (job, status, detail) values (${name}, 'success', ${tx.json({ claimed: true } as never)}) returning id`;
+    return row.id;
+  });
+  return id === null ? null : async () => { await asSystem((tx) => tx`delete from agency.job_runs where id = ${id}`); };
+}

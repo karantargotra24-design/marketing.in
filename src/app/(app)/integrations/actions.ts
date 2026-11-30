@@ -5,9 +5,10 @@ import { asUser } from "@/db/sql";
 import { audit } from "@/db/audit";
 import { requireOwner } from "@/services/auth";
 import { testIntegration } from "@/integrations/catalog";
-import { sendWebhook } from "@/integrations/channels";
+import { UNSIGNED_REFUSED } from "@/integrations/channels";
+import { outboundSecret } from "@/integrations/webhookSigning";
 import { isTestable, type TestResult } from "@/integrations/providerTests";
-import { recordTest } from "@/integrations/record";
+import { recordTest, testOutboundWebhook } from "@/integrations/record";
 import { SWITCHABLE } from "@/integrations/state";
 import { rateLimit } from "@/lib/rateLimit";
 import { fail, ok, type ActionState } from "@/lib/actionState";
@@ -48,24 +49,22 @@ export async function setIntegrationEnabledAction(fd: FormData) {
   revalidatePath("/integrations");
 }
 
-/** Sends one signed sample payload (no real lead data) to an HTTPS URL to prove outbound webhook delivery. */
+/**
+ * Sends one signed sample payload (no real lead data). With no URL it goes to the built-in receiver, which verifies the
+ * signature exactly like an external receiver must, so a pass proves signing end to end. Refused when no signing secret is set.
+ */
 export async function sendTestWebhookAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireOwner();
-  const parsed = z.string().trim().max(500).url().safeParse(fd.get("url"));
-  if (!parsed.success || !parsed.data.startsWith("https://")) return fail("Enter a full https:// URL");
+  if (!outboundSecret()) return fail(UNSIGNED_REFUSED);
+  const given = String(fd.get("url") ?? "").trim();
+  const parsed = z.string().max(500).url().safeParse(given);
+  if (given && (!parsed.success || !given.startsWith("https://"))) return fail("Enter a full https:// URL, or leave it empty to use the built-in receiver");
   if (!rateLimit(`whtest:${u.userId}`, 5, 60_000).ok) return fail("Too many tests, wait a minute");
-  const host = new URL(parsed.data).hostname;
-  const r = await sendWebhook(parsed.data, { event: "test", sent_at: new Date().toISOString(), test: true,
-    lead: { id: "00000000-0000-0000-0000-000000000000", name: "Test Lead (sample)", phone: "+910000000000", email: "test@example.com", source: "test",
-      city: "Jammu", interest: "Sample", budget: null, score: 50, stage: "new", tags: ["test"] } });
-  const signed = Boolean(process.env.OUTBOUND_WEBHOOK_SECRET?.trim());
-  const result: TestResult = r.status === "ok"
-    ? { ok: true, kind: "ok", detail: `Delivered to ${host} (${r.detail})${signed ? ", signed" : ", unsigned"}`, warnings: signed ? [] : ["Set OUTBOUND_WEBHOOK_SECRET to sign payloads"] }
-    : { ok: false, kind: "network", detail: `Delivery to ${host} failed: ${r.detail}`, warnings: [] };
+  const r = await testOutboundWebhook(given || null);
   await asUser(u.userId, async (tx) => {
-    await recordTest(tx, u.agencyId, "outbound_webhook", result); // only the host is stored, never the full URL
-    await audit(tx, u, "integration.test", "integration", null, { provider: "outbound_webhook", ok: result.ok, host });
+    await recordTest(tx, u.agencyId, "outbound_webhook", r); // only the host is stored, never the full URL
+    await audit(tx, u, "integration.test", "integration", null, { provider: "outbound_webhook", ok: r.ok, target: given ? "external" : "built_in" });
   });
   revalidatePath("/integrations");
-  return result.ok ? ok(withWarnings(result)) : fail(result.detail);
+  return r.ok ? ok(withWarnings(r)) : fail(r.detail);
 }

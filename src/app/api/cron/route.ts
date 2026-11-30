@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { asSystem } from "@/db/sql";
-import { runJob } from "@/lib/log";
+import { claimJob, runJob } from "@/lib/log";
 import { runScheduledChecks } from "@/services/automationEngine";
 import { syncAllAds } from "@/services/adsSync";
 import { verifyAllIntegrations } from "@/integrations/record";
@@ -18,11 +18,17 @@ export async function POST(req: Request) {
   const started = Date.now();
   const budget = started + 90_000; // hosting request limit is 120 s
   const automations = await runJob("automations.scheduled", () => runScheduledChecks(started + 50_000));
-  const [last] = await asSystem((tx) => tx<{ at: Date | null }[]>`select max(created_at) as at from agency.job_runs where job = 'ads.sync' and status = 'success'`);
-  const ads = !last?.at || Date.now() - new Date(last.at).getTime() > 6 * 3600e3 ? await runJob("ads.sync", () => syncAllAds(budget)) : { skipped: "ran in the last 6h" };
-  const [lastVerify] = await asSystem((tx) => tx<{ at: Date | null }[]>`select max(created_at) as at from agency.job_runs where job = 'integrations.verify' and status = 'success'`);
-  const integrations = Date.now() < budget - 20_000 && (!lastVerify?.at || Date.now() - new Date(lastVerify.at).getTime() > 24 * 3600e3)
-    ? await runJob("integrations.verify", () => verifyAllIntegrations(budget)) : { skipped: "ran in the last 24h or no time left" };
+  // Periodic jobs are claimed atomically, so overlapping scheduler calls never run them twice; a failed run releases its claim.
+  const periodic = async (job: string, everyMs: number, fn: () => Promise<Record<string, unknown>>) => {
+    if (Date.now() > budget - 20_000) return { skipped: "no time left in this run" };
+    const release = await claimJob(job, everyMs);
+    if (!release) return { skipped: "already ran (or is running) in this interval" };
+    const r = await runJob(job, fn);
+    if ("error" in r) await release();
+    return r;
+  };
+  const ads = await periodic("ads.sync", 6 * 3600e3, () => syncAllAds(budget));
+  const integrations = await periodic("integrations.verify", 24 * 3600e3, () => verifyAllIntegrations(budget));
   await asSystem((tx) => tx`delete from agency.sessions where expires_at < now()`);
   return Response.json({ ok: true, automations, ads, integrations, ms: Date.now() - started });
 }

@@ -8,7 +8,7 @@ function isPrivate(ip: string) {
   return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
 }
 
-/** Outbound HTTPS POST with SSRF guard (public hosts only), 8s timeout and no redirects. */
+/** Outbound HTTPS POST with SSRF guard (public hosts only), 8s timeout and no redirects. A string body is sent byte-for-byte (signed payloads). */
 export async function postJsonSafely(url: string, body: unknown, headers: Record<string, string> = {}): Promise<{ ok: boolean; status: number; detail: string }> {
   let u: URL;
   try { u = new URL(url); } catch { return { ok: false, status: 0, detail: "Invalid URL" }; }
@@ -20,7 +20,7 @@ export async function postJsonSafely(url: string, body: unknown, headers: Record
   } catch { return { ok: false, status: 0, detail: "Host name does not resolve" }; }
   try {
     const res = await fetch(u, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(8000),
-      headers: { "content-type": "application/json", "user-agent": "ScapeMedia-GrowthOS/1.0", ...headers }, body: JSON.stringify(body) });
+      headers: { "content-type": "application/json", "user-agent": "ScapeMedia-GrowthOS/1.0", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
     return { ok: res.ok, status: res.status, detail: `HTTP ${res.status}` };
   } catch (e) {
     return { ok: false, status: 0, detail: e instanceof Error && e.name === "TimeoutError" ? "Timed out after 8s" : "Network error" };
