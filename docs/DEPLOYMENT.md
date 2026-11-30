@@ -2,7 +2,7 @@
 
 **Hosting policy: Hostinger only.**
 
-**Status: not deployed.** No DNS, hosting, purchase, Supabase or production-data change has been made. Every live step below needs your explicit approval (see PRODUCTION_LAUNCH_CHECKLIST.md).
+**Status (30 Nov, Phase 5): staging deployed and connected.** `https://engaged-slateblue-quetzal-61.hostingersite.com`: health `ok`, database `up`, 7 migrations, scheduler every 15 min. Production is not deployed. Earlier status: **not deployed.** No DNS, hosting, purchase, Supabase or production-data change has been made. Every live step below needs your explicit approval (see PRODUCTION_LAUNCH_CHECKLIST.md).
 
 ## 1. Architecture (accurate)
 
@@ -48,7 +48,9 @@ See [HOSTINGER_ACCOUNT_AUDIT.md](HOSTINGER_ACCOUNT_AUDIT.md).
 | Variable | Required | Notes |
 |---|---|---|
 | `NODE_ENV` | Set by Hostinger (`production`) | |
-| `DATABASE_URL` | ✅ | Supabase **transaction pooler** URL (port 6543) |
+| `DATABASE_URL` | ✅ | Supabase **transaction pooler**, least-privilege app login (`supabase/roles/growthos_app.sql`): `postgresql://growthos_app.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require`. Staging's project is on the **aws-0** cluster (aws-1 answers "tenant not found"). |
+| `TRUSTED_PROXY_HOPS` | Optional | Default 1: client IP = last `X-Forwarded-For` entry (Hostinger CDN). Never trust the first entry (client-controlled). |
+| `DATABASE_CONNECT_TIMEOUT` | Optional | Seconds, default 10 |
 | `SESSION_SECRET` | ✅ | 32+ random characters; the app refuses dev-looking values |
 | `APP_URL` | ✅ | `https://os.scapemedia.in` (must be https) |
 | `CRON_SECRET` | ✅ | 16+ characters |
@@ -120,3 +122,11 @@ See [HOSTINGER_ACCOUNT_AUDIT.md](HOSTINGER_ACCOUNT_AUDIT.md).
 - **Restore drill:** verified locally (row counts matched). Repeat it quarterly.
 
 **Rollback:** see ROLLBACK.md.
+
+## 7. Hostinger runtime notes (observed on staging, 30 Nov)
+
+- **Runner:** the app runs under LiteSpeed's Node runner (`lsnode`). It **exits after 5 idle minutes** and cold-starts on the next request. The 15-minute cron and normal traffic wake it. In-memory rate limits reset on such a restart.
+- **Static files:** `/_next/static` is served by Hostinger's web server, which returns 404 for `%5B`/`%5D`. The webpack config writes client chunks without brackets, and `scripts/check-static-paths.mjs` fails the build if any reappear.
+- **Redirect warning:** server-action redirects log `failed to get redirect response: fetch failed`. Next tries to pre-render the target through its own origin, which `lsnode` doesn't expose, then falls back to a normal browser redirect. It's harmless: all live suites pass through it.
+- **CDN:** responses come through Hostinger's CDN (`server: hcdn`) from changing edge nodes. Dynamic pages are not cached (`x-hcdn-cache-status: DYNAMIC`).
+- **Database egress:** Hostinger → Supabase pooler port 6543 works (verified).

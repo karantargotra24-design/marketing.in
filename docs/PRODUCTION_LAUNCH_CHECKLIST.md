@@ -1,6 +1,6 @@
 # Production launch checklist: gated
 
-Status today (30 Nov, Phase 4): **DATABASE NOT CONNECTED on staging** (`DATABASE_URL` missing in hPanel). Earlier status: **READY FOR STAGING.** Gates 1 and 5 are complete. Gate 2 is mostly complete, pending your hPanel access. Everything from Gate 3 onwards needs your approval or credentials.
+Status today (30 Nov, Phase 5): **staging connected and live-verified** (see PHASE5_FINAL_ACCEPTANCE_REPORT.md). Phase 4 status was: database not connected. Earlier status: **READY FOR STAGING.** Gates 1 and 5 are complete. Gate 2 is mostly complete, pending your hPanel access. Everything from Gate 3 onwards needs your approval or credentials.
 
 ## Gate 1: Audit ✅
 
@@ -24,7 +24,7 @@ Status today (30 Nov, Phase 4): **DATABASE NOT CONNECTED on staging** (`DATABASE
   - Archive upload, Node 22, `build:webpack`. Build and publish completed in about 1 minute.
   - HTTPS, HSTS, CSP and frame headers verified live.
   - Env vars set: APP_URL, SESSION_SECRET, CRON_SECRET, HEALTH_TOKEN.
-- [ ] **You:** add `DATABASE_URL` in hPanel for this site (Supabase growth-os-staging → Connect → **Transaction pooler**, port 6543; IPv4-compatible). Then health must show `db: up` (closes M1).
+- [x] `DATABASE_URL` set; health `db: up` (M1 closed, 30 Nov).
 
 ## Gate 2b: Phase 4 (done unless noted)
 
@@ -32,7 +32,7 @@ Status today (30 Nov, Phase 4): **DATABASE NOT CONNECTED on staging** (`DATABASE
 - [x] Integration Center: honest statuses and on/off switch (INTEGRATION_STATUS.md).
 - [x] Staging DB: migration 5 applied; RLS catalog + roles suites pass on real Supabase; placeholder owner removed so `/setup` is open.
 - [x] Staging app redeployed (`build:webpack` stored as the default build script); `SETUP_TOKEN` set.
-- [ ] **You:** add `DATABASE_URL` (Supabase growth-os-staging → Connect → Transaction pooler) in hPanel. Then I verify `db: up` and run all 4 browser suites live.
+- [x] `DATABASE_URL` set via the Hostinger API with a least-privilege staging login (your approval, 30 Nov); `db: up`; auth + core suites pass live; Phase 2 + pilot pass locally (live run needs a machine with Postgres access).
 - [ ] **You:** create your Super Admin at `/setup` with the setup key (private file), then remove `SETUP_TOKEN`.
 - [ ] **You decide:** hosting renewal (expires 13 Dec; sites are offline until renewal; 30-day reactivation window).
 - [ ] **You approve:** permanent domain `growth.scapemedia.in` (`crm.scapemedia.in` is the live existing CRM).

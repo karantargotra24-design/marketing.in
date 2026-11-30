@@ -52,6 +52,29 @@ Date: 30 Nov 2026 · Scope: the code on branch `ccr-f9efde9b-s15aac`, tested as 
 | L4 | Low | `job_runs` and system `error_events` are global across agencies (no tenant data in them). | Accept while there's one agency. |
 | L5 | Low | AI prompt injection: lead text is passed to the model. Output is shown as text only, and agents can't act, so the impact is limited to misleading text. | Accept; staff review AI notes. |
 
+## Phase 5 (30 Nov 2026): live staging findings
+
+The live Hostinger + Supabase run found 2 issues that local tests could not. Both are fixed, regression-tested and re-verified live.
+
+| ID | Severity | Finding | Fix | Evidence |
+|---|---|---|---|---|
+| P5-1 | **Medium** | **Login brute-force limit bypassable.** `clientIp()` trusted the *first* `X-Forwarded-For` entry, which the client controls. Live: 10 wrong passwords with a rotating spoofed header were never limited. | The client IP now comes from the proxy-appended end (`TRUSTED_PROXY_HOPS`). A new per-email limit (20 / 15 min from any address) can't be bypassed by IP rotation. | Auth e2e now brute-forces with a rotating spoofed header and must be limited: passes locally and live (commit `61934f3`) |
+| P5-2 | Medium (availability) | **Every detail page crashed on Hostinger** (client, lead, AI conversation, campaign, report, automation): `ChunkLoadError` because Hostinger's static server 404s `%5Bid%5D` paths. | Client chunk names are written without brackets; a build guard fails on any bracketed path. | Live repro fixed (commit `628b2a5`); core suite 25/25 live |
+| P5-3 | Low (hardening) | 4 agency functions kept the default EXECUTE-to-PUBLIC. Not exploitable: anon has no schema usage; 2 are trigger functions; 2 check roles themselves. | Migration `20261203000002` revokes it; the catalog guard now fails on any PUBLIC/anon function grant. | Catalog guard shown **failing before** and passing after, locally and on staging |
+| P5-4 | Low (design) | App writes to Supabase's `auth.users` needed broad rights. | Least-privilege DB login `growthos_app` (no superuser, no CREATEROLE). Login rows are created only via `agency.create_login_user()`, callable by that login only. | Staging grant checks; rls_roles asserts signed-in users can't call it |
+
+**Supabase security advisor (staging, 30 Nov):**
+- INFO: 3 tables with RLS and no policies (`credentials`, `sessions`, `scapeos_migrations`). This is intentional deny-all.
+- WARN "Leaked password protection disabled": applies only to Supabase Auth, which this app doesn't use (it has its own scrypt login). Not applicable.
+
+**Public exposure (staging):** 0 table grants to anon/PUBLIC, 0 function grants to anon/PUBLIC, 32/32 agency tables with RLS. The tracking table has RLS and no API grants. `DATABASE_URL` and all secrets are server-only. 0 secrets in browser bundles (Phase 3 check; build config unchanged since).
+
+**Open after Phase 5:**
+- Critical 0, High 0, Medium 0.
+- M1 (Hostinger → Supabase connectivity) is **closed**: verified live.
+- M2 (Hostinger limits) is **partly observed**: the app idles out after 5 min (cold start); the 120 s limit was not hit by any live run.
+- Low: the existing L1–L5, plus the server-action redirect warning in logs.
+
 ## Phase 4 review (30 Nov 2026): authentication and roles
 
 Scope: commit `7fb7943` plus fix:
