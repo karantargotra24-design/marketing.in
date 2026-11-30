@@ -1,0 +1,215 @@
+import "server-only";
+import crypto from "node:crypto";
+
+/**
+ * Read-only connection tests against each provider's real API. Nothing here sends a message, places a call,
+ * charges money or changes provider data. Results never contain secret values (see redactSecrets).
+ */
+export type TestKind = "ok" | "not_configured" | "auth" | "permission" | "not_found" | "rate_limit" | "provider" | "network" | "config";
+export type TestResult = { ok: boolean; kind: TestKind; detail: string; warnings: string[] };
+type Env = Record<string, string | undefined>;
+type Fetch = typeof fetch;
+
+/** Every variable that identifies a provider's credentials (used for redaction and change detection). */
+export const PROVIDER_ENV: Record<string, { required: string[]; optional: string[] }> = {
+  anthropic: { required: ["ANTHROPIC_API_KEY"], optional: [] },
+  whatsapp: { required: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], optional: ["META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_INBOUND_CLIENT_ID"] },
+  email: { required: ["RESEND_API_KEY", "EMAIL_FROM"], optional: ["RESEND_WEBHOOK_SECRET"] },
+  meta_ads: { required: ["META_ACCESS_TOKEN"], optional: [] },
+  google_ads: { required: ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"], optional: ["GOOGLE_ADS_LOGIN_CUSTOMER_ID"] },
+  razorpay: { required: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"], optional: ["RAZORPAY_WEBHOOK_SECRET"] },
+  voice: { required: ["ELEVENLABS_API_KEY", "ELEVENLABS_PHONE_NUMBER_ID"], optional: ["ELEVENLABS_WEBHOOK_SECRET"] },
+};
+
+/** Values that must never appear in a stored or displayed result. */
+const SECRET_VARS = ["ANTHROPIC_API_KEY", "WHATSAPP_TOKEN", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "RESEND_API_KEY", "RESEND_WEBHOOK_SECRET",
+  "META_ACCESS_TOKEN", "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
+  "ELEVENLABS_API_KEY", "ELEVENLABS_WEBHOOK_SECRET", "OUTBOUND_WEBHOOK_SECRET", "SESSION_SECRET", "CRON_SECRET", "HEALTH_TOKEN", "DATABASE_URL"];
+
+export function redactSecrets(text: string, env: Env = process.env): string {
+  let out = text;
+  for (const n of SECRET_VARS) { const v = env[n]?.trim(); if (v && v.length >= 6) out = out.split(v).join("[redacted]"); }
+  // Belt and braces: token-shaped strings from provider messages.
+  return out.replace(/\b(EAA[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{10,}|re_[A-Za-z0-9_]{16,}|ya29\.[A-Za-z0-9._-]{10,}|1\/\/[A-Za-z0-9._-]{20,})/g, "[redacted]").slice(0, 600);
+}
+
+const has = (env: Env, ...names: string[]) => names.every((n) => Boolean(env[n]?.trim()));
+
+/** Short HMAC of the credential values, so a later credential change marks the old test result stale. Not reversible. */
+export function credentialFingerprint(id: string, env: Env = process.env): string | null {
+  const vars = PROVIDER_ENV[id];
+  if (!vars) return null;
+  const material = [...vars.required, ...vars.optional].map((n) => `${n}=${env[n]?.trim() ?? ""}`).join("\n");
+  return crypto.createHmac("sha256", env.SESSION_SECRET || "fingerprint").update(`${id}\n${material}`).digest("hex").slice(0, 16);
+}
+
+const result = (ok: boolean, kind: TestKind, detail: string, warnings: string[] = []): TestResult => ({ ok, kind, detail, warnings });
+
+async function call(f: Fetch, url: string, init: RequestInit = {}): Promise<{ status: number; json: unknown; text: string } | { status: 0; error: "timeout" | "network" }> {
+  // One retry for network errors and 5xx; 429 is reported, not hammered.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await f(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(10_000) });
+      const text = await res.text().catch(() => "");
+      let json: unknown = null; try { json = text ? JSON.parse(text) : null; } catch { /* not json */ }
+      if (res.status >= 500 && attempt === 0) { await new Promise((r) => setTimeout(r, 1200)); continue; }
+      return { status: res.status, json, text };
+    } catch (e) {
+      if (attempt === 0) { await new Promise((r) => setTimeout(r, 1200)); continue; }
+      return { status: 0, error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network" };
+    }
+  }
+  return { status: 0, error: "network" };
+}
+
+/** Generic HTTP → plain-language mapping, used when a provider has no more specific error. */
+export function httpFailure(provider: string, status: number, message?: string): TestResult {
+  const m = message ? `: ${message}` : "";
+  if (status === 0) return result(false, "network", `Could not reach ${provider} (network error or timeout). Try again shortly.`);
+  if (status === 401) return result(false, "auth", `${provider} rejected the credentials (invalid, expired or revoked)${m}`);
+  if (status === 403) return result(false, "permission", `${provider} denied access: the credential is missing a required permission${m}`);
+  if (status === 404) return result(false, "not_found", `${provider} could not find the configured resource${m}`);
+  if (status === 429) return result(false, "rate_limit", `${provider} rate limit reached. Wait a few minutes and test again${m}`);
+  if (status >= 500) return result(false, "provider", `${provider} is having problems (HTTP ${status}). Try again later${m}`);
+  return result(false, "config", `${provider} returned HTTP ${status}${m}`);
+}
+
+const pick = (j: unknown, ...path: string[]): unknown => path.reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), j);
+const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+
+// ---------- providers ----------
+
+async function anthropic(env: Env, f: Fetch): Promise<TestResult> {
+  const r = await call(f, "https://api.anthropic.com/v1/models?limit=1", { headers: { "x-api-key": env.ANTHROPIC_API_KEY!.trim(), "anthropic-version": "2023-06-01" } });
+  if (r.status === 200 && "json" in r) {
+    const first = (pick(r.json, "data") as { id?: string }[] | undefined)?.[0]?.id;
+    return result(true, "ok", `API key valid. Example model: ${first ?? "n/a"}. No tokens billed.`);
+  }
+  if (r.status === 529) return result(false, "provider", "Anthropic is overloaded right now. Try again in a few minutes.");
+  return httpFailure("Anthropic", r.status, "json" in r ? str(pick(r.json, "error", "message")) : undefined);
+}
+
+const META_RATE = new Set([4, 17, 32, 613, 80000, 80001, 80002, 80003, 80004, 80005, 80006, 80008, 80009, 80014]);
+function metaFailure(provider: string, r: { status: number; json?: unknown }): TestResult {
+  const code = Number(pick(r.json, "error", "code")); const sub = Number(pick(r.json, "error", "error_subcode"));
+  const msg = str(pick(r.json, "error", "message"));
+  if (code === 190) return result(false, "auth", `${provider} token is ${sub === 463 ? "expired" : "invalid or revoked"} (Meta error 190${sub ? `/${sub}` : ""}). Generate a new system-user token.`);
+  if (code === 10 || (code >= 200 && code <= 299)) return result(false, "permission", `${provider} token is missing a permission (Meta error ${code})${msg ? `: ${msg}` : ""}`);
+  if (META_RATE.has(code)) return result(false, "rate_limit", `${provider} rate limit reached (Meta error ${code}). Wait and test again.`);
+  if (code === 100 && r.status === 400) return result(false, "not_found", `${provider}: the configured ID was not found or is not accessible (Meta error 100)${msg ? `: ${msg}` : ""}`);
+  return httpFailure(provider, r.status, msg);
+}
+
+async function whatsapp(env: Env, f: Fetch): Promise<TestResult> {
+  const base = env.META_GRAPH_BASE?.trim() || "https://graph.facebook.com/v26.0";
+  const r = await call(f, `${base}/${encodeURIComponent(env.WHATSAPP_PHONE_NUMBER_ID!.trim())}?fields=display_phone_number,verified_name,quality_rating`,
+    { headers: { authorization: `Bearer ${env.WHATSAPP_TOKEN!.trim()}` } });
+  if (r.status !== 200 || !("json" in r)) return r.status === 0 ? httpFailure("WhatsApp", 0) : metaFailure("WhatsApp", r);
+  const warnings: string[] = [];
+  if (!has(env, "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN")) warnings.push("Inbound messages and delivery statuses need META_APP_SECRET and WHATSAPP_VERIFY_TOKEN");
+  if (!has(env, "WHATSAPP_INBOUND_CLIENT_ID")) warnings.push("Set WHATSAPP_INBOUND_CLIENT_ID so new WhatsApp contacts become leads");
+  return result(true, "ok", `Number ${str(pick(r.json, "display_phone_number")) ?? "?"} (${str(pick(r.json, "verified_name")) ?? "name pending"}), quality ${str(pick(r.json, "quality_rating")) ?? "unknown"}`, warnings);
+}
+
+async function email(env: Env, f: Fetch): Promise<TestResult> {
+  const base = env.RESEND_API_BASE?.trim() || "https://api.resend.com";
+  const domain = /@([^>\s]+)>?\s*$/.exec(env.EMAIL_FROM ?? "")?.[1]?.toLowerCase();
+  if (!domain) return result(false, "config", 'EMAIL_FROM must look like "ScapeMedia <hello@yourdomain.in>"');
+  const r = await call(f, `${base}/domains`, { headers: { authorization: `Bearer ${env.RESEND_API_KEY!.trim()}` } });
+  const warnings = has(env, "RESEND_WEBHOOK_SECRET") ? [] : ["Bounce/complaint tracking needs RESEND_WEBHOOK_SECRET"];
+  if (r.status === 401 && "json" in r && str(pick(r.json, "name")) === "restricted_api_key")
+    // A sending-only key (Resend's recommendation) is valid but cannot list domains.
+    return result(true, "ok", `Sending-only API key accepted for ${domain}. Domain verification can't be read with this key type; check it in Resend → Domains.`, warnings);
+  if (r.status !== 200 || !("json" in r)) return httpFailure("Resend", r.status, "json" in r ? str(pick(r.json, "message")) : undefined);
+  const list = (pick(r.json, "data") as { name?: string; status?: string }[] | undefined) ?? [];
+  const d = list.find((x) => x.name?.toLowerCase() === domain);
+  if (!d) return result(false, "config", `Key valid, but ${domain} (from EMAIL_FROM) is not added in Resend. Add and verify it under Domains.`, warnings);
+  if (d.status !== "verified") return result(false, "config", `Key valid, but ${domain} is "${d.status}" in Resend. Finish the DNS (SPF/DKIM) records until it shows Verified.`, warnings);
+  return result(true, "ok", `API key valid · ${domain} verified`, warnings);
+}
+
+async function metaAds(env: Env, f: Fetch): Promise<TestResult> {
+  const base = env.META_GRAPH_BASE?.trim() || "https://graph.facebook.com/v26.0";
+  const auth = { authorization: `Bearer ${env.META_ACCESS_TOKEN!.trim()}` };
+  const me = await call(f, `${base}/me?fields=id,name`, { headers: auth });
+  if (me.status !== 200 || !("json" in me)) return me.status === 0 ? httpFailure("Meta", 0) : metaFailure("Meta", me);
+  const acc = await call(f, `${base}/me/adaccounts?fields=id,account_status&limit=100`, { headers: auth });
+  if (acc.status !== 200 || !("json" in acc)) return acc.status === 0 ? httpFailure("Meta", 0) : metaFailure("Meta", acc);
+  const rows = (pick(acc.json, "data") as { id?: string; account_status?: number }[] | undefined) ?? [];
+  const name = str(pick(me.json, "name")) ?? "token";
+  if (rows.length === 0) return result(false, "permission", `Token for "${name}" is valid but no ad accounts are shared with it. Assign client ad accounts to the system user with ads_read.`);
+  const active = rows.filter((a) => a.account_status === 1).length;
+  return result(true, "ok", `Token valid ("${name}") · ${rows.length} ad account${rows.length === 1 ? "" : "s"} readable (${active} active)`);
+}
+
+const GADS_ERR = /"(authenticationError|authorizationError|quotaError|requestError|headerError)"\s*:\s*"([A-Z_]+)"/;
+async function googleAds(env: Env, f: Fetch): Promise<TestResult> {
+  const tok = await call(f, "https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", client_id: env.GOOGLE_ADS_CLIENT_ID!.trim(), client_secret: env.GOOGLE_ADS_CLIENT_SECRET!.trim(), refresh_token: env.GOOGLE_ADS_REFRESH_TOKEN!.trim() }).toString() });
+  if (tok.status === 0) return httpFailure("Google", 0);
+  const access = "json" in tok ? str(pick(tok.json, "access_token")) : undefined;
+  if (tok.status !== 200 || !access) {
+    const err = "json" in tok ? str(pick(tok.json, "error")) : undefined;
+    if (err === "invalid_grant") return result(false, "auth", "Google refresh token is expired or revoked. Generate a new one with the adwords scope.");
+    if (err === "invalid_client" || err === "unauthorized_client") return result(false, "auth", "Google OAuth client ID/secret is wrong or not allowed for this refresh token.");
+    return httpFailure("Google OAuth", tok.status, err);
+  }
+  const v = env.GOOGLE_ADS_API_VERSION?.trim() || "v26";
+  const headers: Record<string, string> = { authorization: `Bearer ${access}`, "developer-token": env.GOOGLE_ADS_DEVELOPER_TOKEN!.trim() };
+  const login = env.GOOGLE_ADS_LOGIN_CUSTOMER_ID?.replace(/\D/g, "");
+  if (login) headers["login-customer-id"] = login;
+  const r = await call(f, `https://googleads.googleapis.com/${v}/customers:listAccessibleCustomers`, { headers });
+  if (r.status === 200 && "json" in r) {
+    const n = ((pick(r.json, "resourceNames") as string[] | undefined) ?? []).length;
+    if (n === 0) return result(false, "permission", "OAuth and developer token valid, but this Google user can't access any Google Ads account.");
+    return result(true, "ok", `OAuth + developer token valid · ${n} accessible Google Ads account${n === 1 ? "" : "s"}`);
+  }
+  const code = "text" in r ? GADS_ERR.exec(r.text)?.[2] : undefined;
+  if (code === "DEVELOPER_TOKEN_NOT_APPROVED") return result(false, "permission", "Developer token is only approved for test accounts. Apply for Basic access in the MCC's API Center.");
+  if (code === "DEVELOPER_TOKEN_INVALID" || code === "DEVELOPER_TOKEN_PROHIBITED") return result(false, "auth", `Google Ads developer token rejected (${code}).`);
+  if (code === "USER_PERMISSION_DENIED") return result(false, "permission", "This Google user lacks access to the login customer. Check GOOGLE_ADS_LOGIN_CUSTOMER_ID.");
+  if (code === "RESOURCE_EXHAUSTED" || r.status === 429) return result(false, "rate_limit", "Google Ads API quota reached. Try again later.");
+  return httpFailure("Google Ads", r.status, code ?? ("json" in r ? str(pick(r.json, "error", "message")) : undefined));
+}
+
+async function razorpay(env: Env, f: Fetch): Promise<TestResult> {
+  const id = env.RAZORPAY_KEY_ID!.trim();
+  const mode = id.startsWith("rzp_live_") ? "LIVE" : id.startsWith("rzp_test_") ? "test" : "unknown";
+  const r = await call(f, "https://api.razorpay.com/v1/payments?count=1", { headers: { authorization: `Basic ${Buffer.from(`${id}:${env.RAZORPAY_KEY_SECRET!.trim()}`).toString("base64")}` } });
+  if (r.status !== 200) return httpFailure("Razorpay", r.status, "json" in r ? str(pick(r.json, "error", "description")) : undefined);
+  const warnings = has(env, "RAZORPAY_WEBHOOK_SECRET") ? [] : ["Payment/subscription updates need RAZORPAY_WEBHOOK_SECRET"];
+  if (mode === "LIVE") warnings.push("Live keys: real money. Use rzp_test_ keys on staging");
+  return result(true, "ok", `Keys valid (${mode} mode). Read-only check, nothing charged.`, warnings);
+}
+
+async function voice(env: Env, f: Fetch): Promise<TestResult> {
+  const base = env.ELEVENLABS_API_BASE?.trim() || "https://api.elevenlabs.io";
+  const r = await call(f, `${base}/v1/convai/phone-numbers/${encodeURIComponent(env.ELEVENLABS_PHONE_NUMBER_ID!.trim())}`, { headers: { "xi-api-key": env.ELEVENLABS_API_KEY!.trim() } });
+  const status = "json" in r ? str(pick(r.json, "detail", "status")) : undefined;
+  if (r.status === 401 && status === "missing_permissions") return result(false, "permission", "ElevenLabs key lacks the Agents/phone-number read permission. Enable ElevenAgents access on the key.");
+  if (r.status === 404) return result(false, "not_found", "ELEVENLABS_PHONE_NUMBER_ID was not found in this ElevenLabs workspace. Copy the ID from Agents → Phone numbers.");
+  if (r.status !== 200 || !("json" in r)) return httpFailure("ElevenLabs", r.status, "json" in r ? str(pick(r.json, "detail", "message")) : undefined);
+  const warnings: string[] = [];
+  if (!has(env, "ELEVENLABS_WEBHOOK_SECRET")) warnings.push("Transcripts and summaries need ELEVENLABS_WEBHOOK_SECRET (post-call webhook)");
+  if (!pick(r.json, "assigned_agent")) warnings.push("No agent is assigned to this number in ElevenLabs yet");
+  return result(true, "ok", `API key valid · number ${str(pick(r.json, "phone_number")) ?? "?"} (${str(pick(r.json, "provider")) ?? "provider ?"}) found. No call placed.`, warnings);
+}
+
+const TESTS: Record<string, (env: Env, f: Fetch) => Promise<TestResult>> = { anthropic, whatsapp, email, meta_ads: metaAds, google_ads: googleAds, razorpay, voice };
+
+export const isTestable = (id: string) => id in TESTS;
+
+/** Runs the provider's read-only test. Never throws; never returns secret values. */
+export async function runProviderTest(id: string, env: Env = process.env, f: Fetch = fetch): Promise<TestResult> {
+  const t = TESTS[id];
+  if (!t) return result(false, "config", "No live test for this integration");
+  const vars = PROVIDER_ENV[id];
+  const missing = vars.required.filter((n) => !env[n]?.trim());
+  if (missing.length) return result(false, "not_configured", `Credentials required: ${missing.join(", ")}`);
+  try {
+    const r = await t(env, f);
+    return { ...r, detail: redactSecrets(r.detail, env), warnings: r.warnings.map((w) => redactSecrets(w, env)) };
+  } catch {
+    return result(false, "network", "Unexpected error while testing. Try again.");
+  }
+}

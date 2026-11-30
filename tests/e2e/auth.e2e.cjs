@@ -324,10 +324,10 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
     await step("integrations: Super Admin switches a tool off and on; status is honest", async () => {
       await page.goto(`${BASE}/integrations`);
       const card = page.locator("[data-integration=whatsapp]");
-      await card.getByRole("button", { name: "Switch off" }).click();
+      await card.getByRole("button", { name: "Disconnect" }).click();
       await page.locator("[data-integration=whatsapp][data-status=disabled]").waitFor();
       await shot(page, "45-integrations-control-center");
-      await page.locator("[data-integration=whatsapp]").getByRole("button", { name: "Switch on" }).click();
+      await page.locator("[data-integration=whatsapp]").getByRole("button", { name: "Reconnect" }).click();
       await page.locator("[data-integration=whatsapp]:not([data-status=disabled])").waitFor();
       expect(await page.locator("[data-status=connected]").count() === 0 || process.env.EXPECT_CONNECTED === "1", "nothing may be Connected without a passed live test");
     });
