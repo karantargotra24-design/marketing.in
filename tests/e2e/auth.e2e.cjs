@@ -26,12 +26,12 @@ function skip(name, why) { results.push({ name, ok: true, skipped: true, reason:
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const dialog = (p) => p.locator("dialog[open]");
 async function shot(page, name) { await page.waitForLoadState("networkidle"); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); }
-async function login(page, email, password) {
-  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", password);
+async function login(page, email, password, portal = "admin") {
+  await page.goto(`${BASE}/login/${portal}`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", password);
   await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 });
 }
-async function firstLogin(page, email, temp) {
-  await login(page, email, temp); await page.waitForURL(/\/change-password/, { timeout: 10000 });
+async function firstLogin(page, email, temp, portal = "admin") {
+  await login(page, email, temp, portal); await page.waitForURL(/\/change-password/, { timeout: 10000 });
   await page.fill("input[name=current]", temp); await page.fill("input[name=next]", `${temp}-own`); await page.fill("input[name=confirm]", `${temp}-own`);
   await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/change-password"), { timeout: 15000 });
 }
@@ -62,8 +62,27 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
       expect([302, 303, 307].includes(fake.status) || (await fake.text()).includes("Sign in"), "a forged session cookie must not open the app");
     });
 
-    await step("sign-in page is branded, offers setup while no Super Admin exists, and has forgot-password", async () => {
+    await step("login screen offers exactly ADMIN LOGIN and CLIENT LOGIN, each opening its own sign-in", async () => {
       await page.goto(`${BASE}/login`);
+      const links = page.locator("nav[aria-label='Sign in'] a");
+      expect(await links.count() === 2, "exactly two login options");
+      expect(JSON.stringify(await links.allInnerTexts()) === JSON.stringify(["ADMIN LOGIN", "CLIENT LOGIN"]), `labels: ${await links.allInnerTexts()}`);
+      expect(await page.locator("main section:last-child p").count() === 0, "no explanatory text next to the options");
+      await shot(page, "39-login-choice");
+      for (const [label, path] of [["ADMIN LOGIN", "/login/admin"], ["CLIENT LOGIN", "/login/client"]]) {
+        await page.goto(`${BASE}/login`); await page.getByRole("link", { name: label }).click(); await page.waitForURL((u) => u.pathname === path);
+        await page.getByRole("heading", { name: label }).waitFor(); await page.locator("input[name=password]").waitFor();
+      }
+    });
+
+    await step("unauthenticated deep links open the matching login", async () => {
+      for (const [r, path] of [["/leads", "/login/admin"], ["/settings", "/login/admin"], ["/portal", "/login/client"], ["/portal/billing", "/login/client"]]) {
+        await page.goto(`${BASE}${r}`); await page.waitForURL((u) => u.pathname === path, { timeout: 10000 });
+      }
+    });
+
+    await step("admin sign-in offers setup while no Super Admin exists, and has forgot-password", async () => {
+      await page.goto(`${BASE}/login/admin`);
       await page.getByRole("link", { name: "Create the Super Admin" }).waitFor();
       await page.getByRole("link", { name: "Forgot password?" }).waitFor();
       await shot(page, "40-login");
@@ -88,7 +107,7 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
       const c = await browser.newContext(); const p = await c.newPage();
       await p.goto(`${BASE}/setup`); await p.getByText("Setup complete").waitFor();
       expect(await p.locator("input[name=setupToken]").count() === 0, "setup form must not render once locked");
-      await p.goto(`${BASE}/login`); expect(await p.getByRole("link", { name: "Create the Super Admin" }).count() === 0, "login must stop offering setup");
+      await p.goto(`${BASE}/login/admin`); expect(await p.getByRole("link", { name: "Create the Super Admin" }).count() === 0, "login must stop offering setup");
       await c.close();
     });
 
@@ -104,14 +123,14 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
 
     await step("wrong password is rejected with a generic message; repeated attempts are rate-limited", async () => {
       const c = await browser.newContext(); const p = await c.newPage();
-      await p.goto(`${BASE}/login`); await p.fill("input[name=email]", owner.email); await p.fill("input[name=password]", "definitely-wrong-1");
+      await p.goto(`${BASE}/login/admin`); await p.fill("input[name=email]", owner.email); await p.fill("input[name=password]", "definitely-wrong-1");
       await p.click("button[type=submit]"); await p.getByText("Wrong email or password").waitFor();
       await c.close();
       // Brute force from "rotating addresses": every attempt sends a different spoofed X-Forwarded-For. Must still be limited.
       const ghost = `nobody.${RUN}@scapemedia.test`; let limited = false, tries = 0;
       for (let i = 0; i < 25 && !limited; i++, tries++) {
         const ci = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${i + 1}` } }); const pi = await ci.newPage();
-        await pi.goto(`${BASE}/login`); await pi.fill("input[name=email]", ghost); await pi.fill("input[name=password]", `wrong-pass-${i}`);
+        await pi.goto(`${BASE}/login/admin`); await pi.fill("input[name=email]", ghost); await pi.fill("input[name=password]", `wrong-pass-${i}`);
         await pi.click("button[type=submit]"); await pi.locator("form [role=alert]").waitFor();
         limited = (await pi.getByText("Too many attempts").count()) > 0;
         await ci.close();
@@ -189,7 +208,7 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
 
     await step("Client Team Member: own portal, read-only, no billing; staff pages blocked", async () => {
       const c = await browser.newContext(); const p = await c.newPage();
-      await firstLogin(p, cMember.email, cMember.pw); await p.waitForURL(/\/portal/);
+      await firstLogin(p, cMember.email, cMember.pw, "client"); await p.waitForURL(/\/portal/);
       expect(await p.getByRole("link", { name: "Billing" }).count() === 0, "client member must not see Billing");
       await p.goto(`${BASE}/portal/billing`); await p.waitForURL((u) => u.pathname === "/portal");
       for (const r of ["/dashboard", "/leads", "/integrations", "/billing", "/settings?tab=audit"]) {
@@ -202,11 +221,42 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
 
     await step("Client Admin: own portal with billing", async () => {
       const c = await browser.newContext(); const p = await c.newPage();
-      await firstLogin(p, cAdmin.email, cAdmin.pw); await p.waitForURL(/\/portal/);
+      await firstLogin(p, cAdmin.email, cAdmin.pw, "client"); await p.waitForURL(/\/portal/);
       await p.getByRole("link", { name: "Billing" }).waitFor();
       await p.goto(`${BASE}/portal/billing`); await p.getByRole("heading", { name: "Billing" }).waitFor();
       await c.close();
     });
+
+    await step("wrong portal is rejected server-side: client at ADMIN LOGIN, admin at CLIENT LOGIN", async () => {
+      for (const [who, pw, portal] of [[cAdmin.email, `${cAdmin.pw}-own`, "admin"], [owner.email, owner.pw, "client"]]) {
+        const c = await browser.newContext(); const p = await c.newPage();
+        await p.goto(`${BASE}/login/${portal}`); await p.fill("input[name=email]", who); await p.fill("input[name=password]", pw);
+        await p.click("button[type=submit]"); await p.getByText("Wrong email or password").waitFor();
+        expect(!(await c.cookies()).some((k) => k.name === "sm_sid"), `no session may be issued for ${portal} portal`);
+        await c.close();
+      }
+      // a client session never renders staff pages, even by direct URL; an admin session never renders the client portal
+      const c = await browser.newContext(); const p = await c.newPage();
+      await login(p, cAdmin.email, `${cAdmin.pw}-own`, "client");
+      for (const r of ["/dashboard", "/clients", "/settings?tab=team", "/integrations", "/billing"]) { await p.goto(`${BASE}${r}`); await p.waitForURL((u) => u.pathname.startsWith("/portal") || r.startsWith("/settings"), { timeout: 10000 }); }
+      expect(await p.getByRole("button", { name: "Add team login" }).count() === 0, "client never sees team management");
+      await c.close();
+      const a = await browser.newContext(); const pa = await a.newPage();
+      await login(pa, owner.email, owner.pw, "admin");
+      await pa.goto(`${BASE}/portal`); await pa.waitForURL((u) => u.pathname.startsWith("/dashboard"), { timeout: 10000 });
+      await a.close();
+    });
+
+    if (sql) await step("a session is valid only for the portal it was created through", async () => {
+      const c = await browser.newContext(); const p = await c.newPage();
+      await login(p, owner.email, owner.pw, "admin");
+      const token = (await c.cookies()).find((k) => k.name === "sm_sid").value;
+      const hash = require("node:crypto").createHash("sha256").update(token).digest("hex");
+      const [r] = await sql`update agency.sessions set portal = 'client' where token_hash = ${hash} returning 1 as ok`;
+      expect(r?.ok === 1, "session row found");
+      await p.goto(`${BASE}/dashboard`); await p.waitForURL(/\/login/, { timeout: 10000 });
+      await c.close();
+    }); else skip("a session is valid only for the portal it was created through", "no DATABASE_URL for the test runner");
 
     await step("admin password reset signs the user out and forces a new password", async () => {
       const c = await browser.newContext(); const p = await c.newPage();
@@ -274,6 +324,12 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
     await step("mobile: sign-in, dashboard and leads fit a phone screen", async () => {
       const m = await browser.newContext({ ...devices["iPhone 13"] }); const p = await m.newPage();
       await p.goto(`${BASE}/login`); await shot(p, "46-mobile-login");
+      for (const r of ["/login/admin", "/login/client"]) {
+        await p.goto(`${BASE}${r}`); await p.waitForLoadState("networkidle");
+        const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(over <= 1, `${r} overflows horizontally by ${over}px`);
+      }
+      await shot(p, "48-mobile-client-login");
       await login(p, owner.email, owner.pw); await p.goto(`${BASE}/dashboard`); await shot(p, "47-mobile-dashboard");
       for (const r of ["/login", "/dashboard", "/leads", "/settings"]) {
         await p.goto(`${BASE}${r}`); await p.waitForLoadState("networkidle");

@@ -1,33 +1,33 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSessionUser } from "@/services/auth";
-import { setupState } from "@/services/accountSetup";
+import { ArrowRight } from "lucide-react";
+import { getSessionUser, portalForRole } from "@/services/auth";
 import { readServerEnv } from "@/lib/env";
 import { AuthShell } from "@/ui/AuthShell";
-import { LoginForm } from "./LoginForm";
 
 export const metadata = { title: "Sign in" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; reset?: string }> }) {
-  const { next, reset } = await searchParams;
-  const env = readServerEnv();
-  if (env.ok && (await getSessionUser())) redirect("/");
-  const setup = env.ok ? await setupState().catch(() => ({ open: false })) : { open: false };
+const OPTIONS = [
+  { href: "/login/admin", label: "ADMIN LOGIN", testid: "admin-login" },
+  { href: "/login/client", label: "CLIENT LOGIN", testid: "client-login" },
+] as const;
+
+export default async function LoginChoicePage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = await searchParams;
+  const u = readServerEnv().ok ? await getSessionUser() : null;
+  if (u) redirect(portalForRole(u.role) === "client" ? "/portal" : "/dashboard");
+  const q = next ? `?next=${encodeURIComponent(next)}` : "";
   return (
-    <AuthShell title="Sign in" subtitle="Team and client logins are created by your agency admin.">
-      {!env.ok && (
-        <p className="mb-4 rounded-lg border border-warn/30 bg-warn-soft px-3 py-2 text-[13px]">
-          Server not configured. Missing: <strong>{env.missing.join(", ")}</strong>. See docs/DEPLOYMENT.md.
-        </p>
-      )}
-      {reset && <p role="status" className="mb-4 rounded-lg bg-good-soft px-3 py-2 text-[13px] text-good">Password updated. Sign in with your new password.</p>}
-      {setup.open && (
-        <p className="mb-4 rounded-lg border border-line bg-surface-2 px-3 py-2 text-[13px]">
-          First time here? <Link href="/setup" className="font-medium underline">Create the Super Admin</Link> with your setup key.
-        </p>
-      )}
-      <LoginForm next={next} disabled={!env.ok} />
-      <Link href="/forgot-password" className="mt-4 inline-block text-[13px] text-muted underline hover:text-ink">Forgot password?</Link>
+    <AuthShell>
+      <nav aria-label="Sign in" className="flex flex-col gap-3">
+        {OPTIONS.map((o) => (
+          <Link key={o.href} href={`${o.href}${q}`} data-testid={o.testid}
+            className="group flex h-16 items-center justify-between rounded-xl border border-line bg-surface px-5 font-display text-[15px] font-bold tracking-[0.08em] transition hover:border-ink hover:bg-ink hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+            {o.label}
+            <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+        ))}
+      </nav>
     </AuthShell>
   );
 }

@@ -25,14 +25,14 @@ async function step(name, fn) {
 }
 const hmac = (k, d, enc = "hex") => crypto.createHmac("sha256", k).update(d).digest(enc);
 const post = (url, body, headers) => fetch(`${BASE}${url}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body });
-async function login(page, email, password) {
-  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", password);
+async function login(page, email, password, portal = "admin") {
+  await page.goto(`${BASE}/login/${portal}`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", password);
   await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 });
 }
 
 /** First sign-in of a login created with a temporary password: must be forced to /change-password, then lands in the app. */
-async function firstLogin(page, email, temp) {
-  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
+async function firstLogin(page, email, temp, portal = "admin") {
+  await page.goto(`${BASE}/login/${portal}`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
   await page.click("button[type=submit]"); await page.waitForURL(/\/change-password/, { timeout: 15000 });
   await page.goto(`${BASE}/dashboard`); await page.waitForURL(/\/change-password/, { timeout: 10000 }); // cannot skip it
   await page.fill("input[name=current]", temp); await page.fill("input[name=next]", `${temp}-own`); await page.fill("input[name=confirm]", `${temp}-own`);
@@ -175,7 +175,7 @@ async function firstLogin(page, email, temp) {
       const [c] = await sql`select portal_requires_subscription from agency.clients where id = ${lead.client_id}`;
       expect(c.portal_requires_subscription, "gate flag not saved");
       const c2 = await browser.newContext({ viewport: { width: 1280, height: 860 } }); const p2 = await c2.newPage();
-      await firstLogin(p2, clientEmail, "Client-pass-456"); await p2.waitForURL(/\/portal/);
+      await firstLogin(p2, clientEmail, "Client-pass-456", "client"); await p2.waitForURL(/\/portal/);
       await p2.getByText("Your subscription needs attention").waitFor();
       await p2.goto(`${BASE}/portal/billing`); await p2.getByText(`December ad management (test ${RUN})`).waitFor();
       await c2.close();

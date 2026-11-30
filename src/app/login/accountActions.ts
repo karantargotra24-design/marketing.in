@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { clientIp, requireUserAllowingPasswordChange, SESSION_COOKIE, startSession } from "@/services/auth";
+import { clientIp, LOGIN_PATH, portalForRole, requireUserAllowingPasswordChange, SESSION_COOKIE, startSession } from "@/services/auth";
 import { changeOwnPassword, completePasswordReset, createFirstOwner, MIN_PASSWORD, requestPasswordReset, resetByEmailAvailable } from "@/services/accountSetup";
 import { rateLimit } from "@/lib/rateLimit";
 import { sha256 } from "@/lib/password";
@@ -25,7 +25,7 @@ export async function setupOwnerAction(_: ActionState, fd: FormData): Promise<Ac
   if (!p.success) return fail(p.error.issues[0].message);
   const r = await createFirstOwner(p.data);
   if (!r.ok) return fail(r.error);
-  await startSession(r.userId);
+  await startSession(r.userId, "admin");
   redirect("/dashboard");
 }
 
@@ -59,6 +59,7 @@ export async function resetPasswordAction(_: ActionState, fd: FormData): Promise
   if (!rateLimit(`reset:${await clientIp()}`, 10, 15 * 60_000).ok) return fail("Too many attempts. Try again later.");
   const p = resetSchema.safeParse(Object.fromEntries(fd.entries()));
   if (!p.success) return fail(p.error.issues[0].message);
-  if (!(await completePasswordReset(p.data.token, p.data.next))) return fail("This reset link is invalid or has expired. Request a new one.");
-  redirect("/login?reset=1");
+  const role = await completePasswordReset(p.data.token, p.data.next);
+  if (!role) return fail("This reset link is invalid or has expired. Request a new one.");
+  redirect(`${LOGIN_PATH[portalForRole(role)]}?reset=1`);
 }

@@ -24,6 +24,11 @@ export const roleLabel = (u: Pick<SessionUser, "role" | "clientRole">) =>
 export const isStaff = (u: SessionUser) => u.role === "owner" || u.role === "admin" || u.role === "member";
 export const isAdmin = (u: SessionUser) => u.role === "owner" || u.role === "admin";
 
+/** The two sign-in portals. Agency staff (Super Admin, Agency Admin, Team Member) use ADMIN LOGIN; client logins use CLIENT LOGIN. */
+export type Portal = "admin" | "client";
+export const portalForRole = (role: Role): Portal => (role === "client" ? "client" : "admin");
+export const LOGIN_PATH: Record<Portal, string> = { admin: "/login/admin", client: "/login/client" };
+
 /**
  * Client IP for rate limiting. The FIRST X-Forwarded-For entry is whatever the client sent (spoofable), so take the
  * entry appended by our own proxy chain instead: the last one by default (TRUSTED_PROXY_HOPS=1, Hostinger's CDN).
@@ -36,26 +41,29 @@ export async function clientIp() {
   return (h.get("x-real-ip") ?? "local").trim();
 }
 
-/** Checks email + password and starts a session. Same error for unknown email and wrong password. */
-export async function login(email: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * Checks email + password for one portal and starts a session bound to it. The same error is returned for an unknown
+ * email, a wrong password and a login that belongs to the other portal, so the form reveals nothing about accounts.
+ */
+export async function login(email: string, password: string, portal: Portal): Promise<{ ok: true; role: Role; mustChangePassword: boolean } | { ok: false; error: string }> {
   const env = readServerEnv();
   if (!env.ok) return { ok: false, error: `Server not configured: ${env.missing.join(", ")}` };
   const row = await asSystem(async (tx) => {
-    const [r] = await tx<{ user_id: string; password_hash: string; active: boolean }[]>`
-      select c.user_id, c.password_hash, p.active
+    const [r] = await tx<{ user_id: string; password_hash: string; active: boolean; role: Role; must_change_password: boolean }[]>`
+      select c.user_id, c.password_hash, p.active, p.role, p.must_change_password
         from auth.users u join agency.credentials c on c.user_id = u.id join agency.profiles p on p.id = u.id
        where lower(u.email) = ${email.toLowerCase()} limit 1`;
     return r;
   });
   const valid = verifyPassword(password, row?.password_hash ?? DUMMY_HASH);
-  if (!row || !valid || !row.active) return { ok: false, error: "Wrong email or password" };
+  if (!row || !valid || !row.active || portalForRole(row.role) !== portal) return { ok: false, error: "Wrong email or password" };
 
-  await startSession(row.user_id);
-  return { ok: true };
+  await startSession(row.user_id, portal);
+  return { ok: true, role: row.role, mustChangePassword: row.must_change_password };
 }
 
 /** Issues a fresh session token (never reuses one the browser sent: prevents session fixation). */
-export async function startSession(userId: string) {
+export async function startSession(userId: string, portal: Portal) {
   const env = readServerEnv();
   if (!env.ok) throw new Error("Server not configured");
   const jar = await cookies();
@@ -65,8 +73,8 @@ export async function startSession(userId: string) {
   await asSystem(async (tx) => {
     if (previous) await tx`delete from agency.sessions where token_hash = ${sha256(previous)}`;
     await tx`delete from agency.sessions where user_id = ${userId} and expires_at < now()`;
-    await tx`insert into agency.sessions (token_hash, user_id, expires_at, user_agent)
-             values (${sha256(token)}, ${userId}, now() + ${SESSION_DAYS + " days"}::interval, ${ua})`;
+    await tx`insert into agency.sessions (token_hash, user_id, expires_at, user_agent, portal)
+             values (${sha256(token)}, ${userId}, now() + ${SESSION_DAYS + " days"}::interval, ${ua}, ${portal})`;
   });
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true, sameSite: "lax", secure: env.env.secureCookies, path: "/", maxAge: SESSION_DAYS * 86400,
@@ -92,14 +100,15 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return asSystem(async (tx) => {
-    const [r] = await tx<{ id: string; agency_id: string; agency_name: string; role: Role; full_name: string; email: string; active: boolean; must_change_password: boolean }[]>`
-      select p.id, p.agency_id, coalesce(a.brand_name, a.name) as agency_name, p.role, p.full_name, coalesce(p.email, u.email) as email, p.active, p.must_change_password
+    const [r] = await tx<{ id: string; agency_id: string; agency_name: string; role: Role; full_name: string; email: string; active: boolean; must_change_password: boolean; portal: Portal | null }[]>`
+      select p.id, p.agency_id, coalesce(a.brand_name, a.name) as agency_name, p.role, p.full_name, coalesce(p.email, u.email) as email, p.active, p.must_change_password, s.portal
         from agency.sessions s
         join agency.profiles p on p.id = s.user_id
         join agency.agencies a on a.id = p.agency_id
         join auth.users u on u.id = p.id
        where s.token_hash = ${sha256(token)} and s.expires_at > now()`;
     if (!r || !r.active) return null;
+    if (r.portal !== portalForRole(r.role)) return null; // admin and client sessions are separate: a session is valid only for its own portal
     const clients = await tx<{ client_id: string; client_role: ClientRole }[]>`select client_id, client_role from agency.client_users where user_id = ${r.id}`;
     return {
       userId: r.id, agencyId: r.agency_id, agencyName: r.agency_name, role: r.role,

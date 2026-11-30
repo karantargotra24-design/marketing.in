@@ -18,13 +18,13 @@ async function step(name, fn) {
   try { await fn(); results.push({ name, ok: true }); console.log(`PASS  ${name}`); }
   catch (e) { results.push({ name, ok: false, error: e.message }); console.log(`FAIL  ${name}\n      ${e.message.split("\n")[0]}`); throw e; }
 }
-async function login(page, email, password) {
-  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", password);
+async function login(page, email, password, portal = "admin") {
+  await page.goto(`${BASE}/login/${portal}`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", password);
   await page.click("button[type=submit]"); await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 });
 }
 /** First sign-in of a login created with a temporary password: must be forced to /change-password, then lands in the app. */
-async function firstLogin(page, email, temp) {
-  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
+async function firstLogin(page, email, temp, portal = "admin") {
+  await page.goto(`${BASE}/login/${portal}`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
   await page.click("button[type=submit]"); await page.waitForURL(/\/change-password/, { timeout: 15000 });
   await page.goto(`${BASE}/dashboard`); await page.waitForURL(/\/change-password/, { timeout: 10000 }); // cannot skip it
   await page.fill("input[name=current]", temp); await page.fill("input[name=next]", `${temp}-own`); await page.fill("input[name=confirm]", `${temp}-own`);
@@ -146,12 +146,12 @@ async function addClientLogin(page, clientId, name, email, pw) {
     });
     await step("isolation: pilot principal sees only Pilot; rival principal sees nothing of Pilot", async () => {
       const a = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 }); const pa = await a.newPage();
-      await firstLogin(pa, `principal.${RUN}@pilotmotors.test`, "Principal-pass-1"); await pa.waitForURL(/\/portal/);
+      await firstLogin(pa, `principal.${RUN}@pilotmotors.test`, "Principal-pass-1", "client"); await pa.waitForURL(/\/portal/);
       await pa.getByText(pilot).first().waitFor(); await pa.getByText("1 lead converted").waitFor();
       await pa.screenshot({ path: path.join(SHOTS, "32-pilot-client-portal.png"), fullPage: true });
       await a.close();
       const b = await browser.newContext(); const pb = await b.newPage();
-      await firstLogin(pb, `principal.${RUN}@rivalautos.test`, "Rival-pass-12345"); await pb.waitForURL(/\/portal/);
+      await firstLogin(pb, `principal.${RUN}@rivalautos.test`, "Rival-pass-12345", "client"); await pb.waitForURL(/\/portal/);
       await pb.getByText(rival).first().waitFor();
       expect((await pb.getByText(pilot).count()) === 0, "rival sees pilot name");
       await pb.goto(`${BASE}/reports/${pilotId}`); await pb.waitForURL(/\/portal/);

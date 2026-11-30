@@ -4,6 +4,7 @@ import { asSystem } from "@/db/sql";
 import { hashPassword, newToken, sha256, verifyPassword } from "@/lib/password";
 import { log } from "@/lib/log";
 import { emailConfigured } from "./messaging";
+import type { Role } from "./auth";
 
 export const MIN_PASSWORD = 12;
 const RESET_MINUTES = 30;
@@ -94,17 +95,18 @@ export async function requestPasswordReset(emailRaw: string): Promise<void> {
   }
 }
 
-export async function completePasswordReset(token: string, next: string): Promise<boolean> {
-  if (!token) return false;
+/** Returns the user's role on success (to send them to the right login page), or null. */
+export async function completePasswordReset(token: string, next: string): Promise<Role | null> {
+  if (!token) return null;
   return asSystem(async (tx) => {
     const [r] = await tx<{ user_id: string }[]>`
       update agency.credentials set password_hash = ${hashPassword(next)}, reset_token_hash = null, reset_expires_at = null, updated_at = now()
        where reset_token_hash = ${sha256(token)} and reset_expires_at > now() returning user_id`;
-    if (!r) return false;
+    if (!r) return null;
     await tx`update agency.profiles set must_change_password = false where id = ${r.user_id}`;
     await tx`delete from agency.sessions where user_id = ${r.user_id}`; // every device must sign in again
-    const [p] = await tx<{ agency_id: string }[]>`select agency_id from agency.profiles where id = ${r.user_id}`;
+    const [p] = await tx<{ agency_id: string; role: Role }[]>`select agency_id, role from agency.profiles where id = ${r.user_id}`;
     await tx`insert into agency.audit_logs (agency_id, actor_type, action, entity, entity_id) values (${p.agency_id}, 'system', 'auth.reset_completed', 'profile', ${r.user_id})`;
-    return true;
+    return p.role;
   });
 }

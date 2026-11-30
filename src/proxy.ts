@@ -20,7 +20,7 @@ export function proxy(request: NextRequest) {
   // Cheap gate: no session cookie → login. The real session check runs on the server for every page.
   if (!isPublic && !request.cookies.get("sm_sid")) {
     if (path.startsWith("/api/")) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-    const url = new URL("/login", request.url);
+    const url = new URL(path === "/portal" || path.startsWith("/portal/") ? "/login/client" : "/login/admin", request.url);
     url.searchParams.set("next", path);
     return NextResponse.redirect(url);
   }

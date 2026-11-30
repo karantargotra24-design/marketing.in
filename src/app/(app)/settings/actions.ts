@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { asSystem, asUser } from "@/db/sql";
 import { sha256 } from "@/lib/password";
 import { audit } from "@/db/audit";
-import { logoutEverywhere, requireAdmin, requireUser, SESSION_COOKIE } from "@/services/auth";
+import { LOGIN_PATH, logoutEverywhere, portalForRole, requireAdmin, requireUser, SESSION_COOKIE } from "@/services/auth";
 import { changeOwnPassword } from "@/services/accountSetup";
 import { createLogin, resetLoginPassword, setLoginActive, setStaffRole } from "@/services/team";
 import { fail, ok, type ActionState } from "@/lib/actionState";
@@ -75,5 +75,5 @@ export async function signOutOtherSessionsAction() {
 export async function signOutEverywhereAction() {
   const u = await requireUser();
   await logoutEverywhere(u.userId);
-  redirect("/login");
+  redirect(LOGIN_PATH[portalForRole(u.role)]);
 }

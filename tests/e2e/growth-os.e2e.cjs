@@ -22,16 +22,16 @@ async function step(name, fn) {
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const dialog = (p) => p.locator("dialog[open]");
 
-async function login(page, email, password) {
-  await page.goto(`${BASE}/login`);
+async function login(page, email, password, portal = "admin") {
+  await page.goto(`${BASE}/login/${portal}`);
   await page.fill("input[name=email]", email);
   await page.fill("input[name=password]", password);
   await page.click("button[type=submit]");
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 });
 }
 /** First sign-in of a login created with a temporary password: must be forced to /change-password, then lands in the app. */
-async function firstLogin(page, email, temp) {
-  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
+async function firstLogin(page, email, temp, portal = "admin") {
+  await page.goto(`${BASE}/login/${portal}`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", temp);
   await page.click("button[type=submit]"); await page.waitForURL(/\/change-password/, { timeout: 15000 });
   await page.goto(`${BASE}/dashboard`); await page.waitForURL(/\/change-password/, { timeout: 10000 }); // cannot skip it
   await page.fill("input[name=current]", temp); await page.fill("input[name=next]", `${temp}-own`); await page.fill("input[name=confirm]", `${temp}-own`);
@@ -55,7 +55,7 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
 
   try {
     await step("rejects wrong password", async () => {
-      await page.goto(`${BASE}/login`);
+      await page.goto(`${BASE}/login/admin`);
       await page.fill("input[name=email]", OWNER.email); await page.fill("input[name=password]", "wrong-password-1");
       await page.click("button[type=submit]");
       await page.getByText("Wrong email or password").waitFor();
@@ -303,7 +303,7 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
     await step("client portal: own report only, approves content, no staff access", async () => {
       const c2 = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
       const p2 = await c2.newPage();
-      await firstLogin(p2, clientEmail, "Client-pass-123");
+      await firstLogin(p2, clientEmail, "Client-pass-123", "client");
       await p2.waitForURL(/\/portal/);
       await p2.getByText(clientName).first().waitFor();
       await shot(p2, "16-client-portal");
