@@ -1,5 +1,10 @@
 # Growth OS: Phase 2 production readiness report
 
+> **Phase 3 update (30 Nov 2026):**
+> - Hosting is **Hostinger only**.
+> - The RLS count is **32/32**, verified table by table (docs/RLS_AUDIT.md). The hardening migration fixed 4 policy findings.
+> - The current status is in PRODUCTION_LAUNCH_CHECKLIST.md, INTEGRATION_STATUS.md and SECURITY_AUDIT.md.
+
 Date: 29 Nov 2026 · Branch `ccr-f9efde9b-s15aac` · Builds on the Phase 1 MVP (see `GROWTH_OS_REPORT.md`).
 
 **How to read the integration status:**
@@ -99,7 +104,7 @@ Evidence: `docs/e2e-results.json`, `docs/e2e-phase2-results.json`, `docs/screens
 
 **Ready to deploy, pending your decisions.**
 - `os.scapemedia.in` is free, and DNS is in your Hostinger account.
-- Your current plan most likely can't run Node.js, so either upgrade to Business/Cloud or use Netlify.
+- *Corrected in Phase 3:* the plan `hostinger_unlimited_v6` is Hostinger's **Unlimited** plan, the renamed Business plan, which **includes Node.js**. Hosting is Hostinger-only; see DEPLOYMENT.md.
 - The Supabase project needs resuming.
 - Full procedure, rollback and monitoring are in [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
@@ -110,7 +115,7 @@ Evidence: `docs/e2e-results.json`, `docs/e2e-phase2-results.json`, `docs/screens
 | Need | For | Effort / cost |
 |---|---|---|
 | Resume Supabase `marketing-os` | Database | Free tier OK to start |
-| Node-capable hosting + DNS approval | Go-live | ₹0 (Netlify) to about ₹200–350/month (Hostinger upgrade) |
+| Hostinger Node.js app on the existing Unlimited plan + DNS approval | Go-live | Likely ₹0 extra (confirm in hPanel) |
 | `ANTHROPIC_API_KEY` (as an env var) | AI agents | Pay per use |
 | Meta Business verification, WhatsApp number, system-user token, approved templates, app secret | WhatsApp | Days for verification; Meta per-conversation fees |
 | Resend account + domain DNS (SPF/DKIM) | Email | Free tier available |

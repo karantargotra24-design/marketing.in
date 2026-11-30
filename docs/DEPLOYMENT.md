@@ -1,89 +1,112 @@
-# Deploying ScapeMedia Growth OS to `os.scapemedia.in`
+# Deploying ScapeMedia Growth OS on Hostinger (`os.scapemedia.in`)
 
-Status: **ready to deploy, not deployed.** No DNS record, hosting setting or production database was changed. Everything below that touches live systems needs your go-ahead.
+**Hosting policy: Hostinger only.**
 
-## 1. What I found (read-only checks, 29 Nov 2026)
+**Status: not deployed.** No DNS, hosting, purchase, Supabase or production-data change has been made. Every live step below needs your explicit approval (see PRODUCTION_LAUNCH_CHECKLIST.md).
 
-| Item | Finding |
-|---|---|
-| DNS for `scapemedia.in` | Hostinger nameservers (`pixel/byte.dns-parking.com`). Records are managed in hPanel → Domains → DNS. |
-| `scapemedia.in` | Hostinger shared hosting (LiteSpeed), static site. **Untouched.** |
-| `crm.scapemedia.in` | **Already exists**: a separate "ScapeMedia CRM — Conversational Marketing OS" app in `public_html/crm` on the same Hostinger plan. **Untouched.** Growth OS covers the same ground, so decide which one is the system of record before launch (two CRMs means split leads). |
-| `os.scapemedia.in` | Free, no DNS record yet. |
-| Hostinger plan | One order, plan code `hostinger_unlimited_v6`, active. Hostinger runs Node.js apps on **Business** web hosting and **Cloud** plans only. This code usually means the Premium tier, which can't run Node.js. Confirm in hPanel → Hosting → Plan. |
-| Database | Supabase project `marketing-os` (Mumbai, ap-south-1) is **paused**. |
+## 1. Architecture (accurate)
 
-## 2. Hosting options compared
+- **App:** **Next.js 16 on Node.js 22.** Server actions and route handlers are the backend; there is **no separate Express server**. It builds to Next's **standalone** output (`.next/standalone/server.js`), one Node process. That's the mode Hostinger's Node.js hosting runs Next.js apps in.
+- **Database:** PostgreSQL, intended to be Supabase `marketing-os` (Mumbai, Postgres 17, **currently paused**). The app connects over the Postgres protocol (pooler port 6543).
+- **Scheduler:** an external HTTP call to `POST /api/cron` every 15 minutes (Hostinger cron job running `curl`), because Hostinger has no background workers. Each run is time-budgeted to about 90 seconds (Hostinger stops requests at 120 seconds) and resumes unfinished work on the next run.
 
-| | Hostinger Business/Cloud (Node.js app) | Netlify (already connected to this workspace) | Vercel |
-|---|---|---|---|
-| Runs this app (Next.js 16 server, server actions, API routes) | Yes (`npm run build` + `npm start`) | Yes (Next.js runtime, serverless functions) | Yes (native) |
-| Needs a plan change | **Yes**, unless you're already on Business or Cloud | No (free tier to start) | No (Hobby is non-commercial; Pro for business use) |
-| Long-lived DB pool | Yes | Per function (use the Supabase **pooler**, already configured) | Per function (pooler) |
-| In-memory rate limits | Work (one process) | Per instance (weaker) | Per instance (weaker) |
-| Scheduler | hPanel cron → `curl` | Netlify Scheduled Functions or cron-job.org | Vercel Cron or cron-job.org |
-| DNS | Automatic (same account) | `CNAME os → <site>.netlify.app` | `CNAME os → cname.vercel-dns.com` |
+## 2. Hostinger findings
 
-**Recommendation:**
-- Use Hostinger Business/Cloud if you're on it or willing to upgrade (around ₹200–350/month): one vendor, one process, so the rate limits work as designed.
-- Otherwise use Netlify: no extra cost, and the Netlify connector is already set up for you.
+| Item | Verified how | Result |
+|---|---|---|
+| Current plan | Hostinger API, read-only, 29 Nov | Order `1010345655`, plan code **`hostinger_unlimited_v6`**, active |
+| What "Unlimited" is | Hostinger support pages via search, 30 Nov | **Unlimited = the renamed Business plan** (since July 2026): 3 GB RAM, 2 CPU cores, 50 GB storage. **Node.js websites included** (not on Single/Premium). |
+| Node.js versions | Hostinger docs (via search) | 18, 20, **22**, 24 |
+| Next.js | Hostinger docs (via search) | Supported; server mode, standalone output |
+| Env vars | Hostinger docs (via search) | Set in hPanel per app; injected at build and run time; persist across deploys; changes need a redeploy |
+| Limits | Hostinger docs (via search) | One long-running process per site; plan-wide memory and process limits shared by all sites; **120 s request limit**; **no inbound WebSockets, no background workers** (this app needs neither) |
+| Existing sites | Hostinger API | `scapemedia.in` (static) and `crm.scapemedia.in` (PHP app in `public_html/crm`). **Both stay untouched.** |
+| DNS | Public DNS | Hostinger nameservers; `os.scapemedia.in` free |
 
-**Database:** Supabase `marketing-os` either way.
+**Conclusion:**
+- **No upgrade appears necessary**, and **no purchase is needed** if this is confirmed.
+- **Still unverified (needs your hPanel access):**
+  - The exact limits shown on *your* account.
+  - That Node.js apps are offered on *this* order, since Hostinger says existing Business customers keep their old limits.
+  - **Outbound database ports from Hostinger to Supabase.**
+- **Why unverified:** the Hostinger connector needs you to re-authorise it in claude.ai connector settings, and Hostinger's docs and pricing pages are blocked from this environment.
 
-## 3. Production environment
+**If Node.js turns out not to be available on this order**, the minimum fit is the current **Business/Unlimited** web hosting tier, or a **Cloud Startup** plan if you want headroom. Check the exact ₹ price in hPanel before buying (third-party listings quote intro prices around ₹199–249/month, with higher renewal rates). **Don't buy anything until we've confirmed it's needed.**
 
-- Set every variable from `.env.example` in the host's settings, never in files.
-- **Required:** `DATABASE_URL` (Supabase transaction pooler, port 6543), `SESSION_SECRET`, `APP_URL=https://os.scapemedia.in`, `CRON_SECRET`, `HEALTH_TOKEN`.
-- The app **refuses to start** if `SESSION_SECRET` looks like a development value or `APP_URL` isn't https. Never set `ALLOW_INSECURE_LOCAL` in production.
-- Integration variables are optional. Each feature shows "Requires API credentials" until its keys are set and a live test passes.
+## 3. Environment variables (only those the code reads)
 
-## 4. Deployment procedure
+- **Set in:** hPanel → Websites → os.scapemedia.in → Node.js → Environment variables.
+- **Never** put them in Git or chat.
 
-1. **Database**
-   1. Resume `marketing-os` in Supabase.
-   2. Take a backup first: `DATABASE_URL=<direct 5432 URL> scripts/backup.sh`.
-   3. `DATABASE_URL=<pooler URL> npm run db:migrate`. Migrations are additive only: they create schema `agency` and never touch `public`, which holds the Academy tables. Phase 1 is detected if it already exists.
-   4. `npm run db:bootstrap -- --email <you> --password '<16+ chars>' --name "Karan Targotra" --agency ScapeMedia`
-   5. **Never** run `db:local` / the shim against Supabase. The script refuses supabase URLs.
-2. **App:** create the site, connect the GitHub repo `marketing.in` (branch to be chosen; merge this branch first), build `npm ci && npm run build`, start `npm start`, Node 20+.
-3. **Environment:** add the variables from section 3.
-4. **DNS (needs your approval):** add the `os` record shown in section 2. Then enable SSL for `os.scapemedia.in`.
-5. **Scheduler:** `POST https://os.scapemedia.in/api/cron` with `Authorization: Bearer <CRON_SECRET>`, every 15 minutes.
-6. **Provider webhooks** (each fails closed with 503 until its secret is set):
-   - **WhatsApp:** Meta App → WhatsApp → Configuration. Callback `https://os.scapemedia.in/api/webhooks/whatsapp`, verify token = `WHATSAPP_VERIFY_TOKEN`, subscribe to `messages`.
-   - **Resend:** `/api/webhooks/resend`, events `email.*`.
-   - **Razorpay:** `/api/webhooks/razorpay`, events `subscription.*`, `payment_link.*`, `payment.failed`. Test mode first.
-   - **ElevenLabs:** post-call webhook `/api/webhooks/voice`.
-7. **Smoke test:**
-   - `curl https://os.scapemedia.in/api/health` → `{"ok":true,"db":"up"}`.
-   - With `Authorization: Bearer <HEALTH_TOKEN>`: migrations = 3, `cronStale` false.
-   - Sign in, then Settings → System, then Integrations → "Test connection" for each configured provider.
-   - Post one test lead to a client webhook.
+| Variable | Required | Notes |
+|---|---|---|
+| `NODE_ENV` | Set by Hostinger (`production`) | |
+| `DATABASE_URL` | ✅ | Supabase **transaction pooler** URL (port 6543) |
+| `SESSION_SECRET` | ✅ | 32+ random characters; the app refuses dev-looking values |
+| `APP_URL` | ✅ | `https://os.scapemedia.in` (must be https) |
+| `CRON_SECRET` | ✅ | 16+ characters |
+| `HEALTH_TOKEN` | Recommended | Detailed `/api/health` for uptime monitoring |
+| `ANTHROPIC_API_KEY` | Optional | AI agents |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `META_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_INBOUND_CLIENT_ID` | Optional | The code reads `WHATSAPP_TOKEN` (not `WHATSAPP_ACCESS_TOKEN`) |
+| `META_ACCESS_TOKEN` (+ optional `META_GRAPH_BASE`) | Optional | Ads sync |
+| `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GOOGLE_ADS_API_VERSION` | Optional | |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Optional | `rzp_test_` first |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET`, `OUTBOUND_WEBHOOK_SECRET` | Optional | |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_PHONE_NUMBER_ID`, `ELEVENLABS_WEBHOOK_SECRET`, `VOICE_CALL_HOURS` | Optional | Only after legal review |
+| `DATABASE_POOL_MAX` | Optional | Default 8 |
 
-## 5. Rollback plan
+**Never set `ALLOW_INSECURE_LOCAL` in production.**
 
-| Failure | Action |
-|---|---|
-| Bad app release | Redeploy the previous commit. Hostinger: Git deploy of the previous SHA; Netlify/Vercel: "Publish previous deploy" (instant). The schema is backward compatible: migrations only add tables and columns. |
-| Bad migration | Migrations run in a transaction, so a failure applies nothing. If a bad one was applied: restore the pre-migration `scripts/backup.sh` dump into a new database, then point `DATABASE_URL` at it. Or use Supabase point-in-time recovery (paid plan). |
-| Integration misbehaving (e.g. wrong WhatsApp sends) | Remove its env vars and redeploy. The feature drops to "skipped" without code changes. Disable the related automations in Automation Studio. |
-| Compromised secret | Rotate it at the provider, update the env var, redeploy. For `SESSION_SECRET`: also run `delete from agency.sessions;` to sign everyone out. |
-| DNS issue | Remove the `os` record. `scapemedia.in` and `crm.scapemedia.in` are unaffected. |
+## 4. Deployment procedure (each live step needs your approval)
 
-## 6. Monitoring checklist
+1. **Staging check first (Gate 2/6):**
+   - Create `staging-os.scapemedia.in` as a Hostinger Node.js app from this branch.
+   - Use a **throwaway Supabase branch or a test database**.
+   - Confirm `/api/health` returns `db: up`. This proves outbound DB connectivity (open finding M1).
+   - Run the 3 e2e suites against it.
+2. **Database:**
+   1. Resume `marketing-os`.
+   2. `scripts/backup.sh` (direct 5432 URL), then confirm the dump file is readable.
+   3. `npm run db:migrate` (4 additive migrations; touches only schema `agency`).
+   4. `npm run test:rls` against it.
+   5. `npm run db:bootstrap` for your owner login.
+   6. Do **not** expose `agency` in Supabase's Data API.
+3. **App:**
+   1. hPanel → Websites → Add website → **Node.js app**, domain `os.scapemedia.in`.
+   2. Source: GitHub repo `marketing.in`, branch to be agreed (merge this branch first).
+   3. Node **22**. Install `npm ci`, build `npm run build`, start `npm start` (= `node .next/standalone/server.js`).
+4. **Environment variables:** add the variables from section 3, then redeploy.
+5. **Domain and SSL:**
+   - Creating the subdomain website in hPanel adds the DNS record within the same account.
+   - Enable SSL and **Force HTTPS**.
+   - No change to `scapemedia.in` or `crm.scapemedia.in`.
+6. **Scheduler:** hPanel → Advanced → Cron Jobs, every 15 minutes:
+   `curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://os.scapemedia.in/api/cron`
+7. **Provider webhooks:** follow INTEGRATION_STATUS.md, one provider at a time.
+8. **Verify (Gate 8):**
+   - Health, then sign-in.
+   - Settings → System: database, scheduler OK, no errors.
+   - Run the dealership pilot with test data, then switch to the real dealership.
 
-- [ ] Uptime monitor (UptimeRobot / Better Stack, free) on `GET /api/health` with the `HEALTH_TOKEN` header, every 5 minutes. It returns 503 if the DB is down or the scheduler hasn't run for 45 minutes.
-- [ ] Settings → System (owner) weekly: scheduler runs, error log, AI usage and errors, WhatsApp/email delivery outcomes, ad sync runs.
-- [ ] Host logs: the app writes JSON lines (`level`, `msg`, `source`), with secrets redacted by key name.
-- [ ] Automation Studio → Run log: check failed and partial runs.
-- [ ] Supabase dashboard: DB size, connection count, slow queries.
-- [ ] Monthly: `npm audit --omit=dev`, plus rotating the `CRON_SECRET` and `HEALTH_TOKEN` tokens.
+## 5. Monitoring
 
-## 7. Backup strategy
+- **Uptime check:** Hostinger's or any monitor on `GET /api/health` with `Authorization: Bearer <HEALTH_TOKEN>`. It returns 503 if the DB is down or the scheduler is stale for more than 45 minutes.
+- **Settings → System** (owner) shows real records only:
+  - database latency and migrations,
+  - last scheduler runs,
+  - error log,
+  - AI usage,
+  - WhatsApp/email delivery,
+  - ad sync runs,
+  - payment webhooks (30 days),
+  - last verified backup.
+- **Logs:** hPanel → Node.js app → logs. The app writes JSON lines with secrets redacted.
 
-- **Daily logical backup:** `scripts/backup.sh` (schema `agency` + migration log, `pg_dump` custom format, integrity-checked, 14-day retention, `chmod 600`).
-  - Run it from a trusted machine or a CI job, and keep a copy off-site (e.g. Google Drive).
-  - Verified here: backup → restore into an empty database → row counts matched for every table checked.
-- **Supabase:** daily backups and point-in-time recovery come with paid plans. On the free tier, the script is your only backup.
-- **Before every migration:** a manual `scripts/backup.sh`.
-- **Quarterly restore drill:** restore the latest dump into a scratch database and run `npm run test:rls` against it.
+## 6. Backups
+
+- **What:** `scripts/backup.sh`, daily. Integrity-checked; records the run in `job_runs`, shown on the System page; 14-day retention.
+- **Where it runs:** Hostinger shared hosting can't be assumed to have a `pg_dump` that matches Postgres 17, so run it from a trusted machine with PostgreSQL 17 client tools.
+- **Supabase's own option:** daily backups and optional point-in-time recovery come with Supabase's paid plan (a database-vendor feature, not hosting).
+- **Restore drill:** verified locally (row counts matched). Repeat it quarterly.
+
+**Rollback:** see ROLLBACK.md.

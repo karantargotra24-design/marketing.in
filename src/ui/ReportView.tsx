@@ -23,7 +23,7 @@ export function ReportView({ d }: { d: ReportData }) {
   const leadChange = o.k.leads_prev ? (o.k.leads_now - o.k.leads_prev) / o.k.leads_prev : null;
   const best = [...d.camps].filter((c) => c.leads >= 3).sort((a, b) => a.spend / a.leads - b.spend / b.leads)[0];
   const highlights = [
-    leadChange != null ? `New leads ${leadChange >= 0 ? "up" : "down"} ${formatPct(Math.abs(leadChange), 0)} vs the previous ${d.days} days (${o.k.leads_now} vs ${o.k.leads_prev}).` : `${o.k.leads_now} new leads in the last ${d.days} days.`,
+    leadChange != null ? `New leads ${leadChange >= 0 ? "up" : "down"} ${formatPct(Math.abs(leadChange), 0)} vs the previous ${d.days} days (${o.k.leads_now} vs ${o.k.leads_prev}).` : `${o.k.leads_now} new lead${o.k.leads_now === 1 ? "" : "s"} in the last ${d.days} days.`,
     o.k.won_now ? `${o.k.won_now} lead${o.k.won_now === 1 ? "" : "s"} converted; ${o.k.open_leads} still open in the pipeline (${o.k.hot} hot).` : `${o.k.open_leads} leads open in the pipeline (${o.k.hot} hot).`,
     o.m.spend ? `${formatINR(o.m.spend)} ad spend${cpl ? ` at ${formatINR(cpl)} per lead` : ""}${roas ? `, ${roas.toFixed(2)}x return on ad spend` : ""}.` : "",
     best ? `Best cost per lead: “${best.name}” at ${formatINR(best.spend / best.leads)}.` : "",

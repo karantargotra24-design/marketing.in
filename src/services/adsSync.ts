@@ -108,10 +108,20 @@ export async function syncClientAds(clientId: string, days = 7): Promise<{ provi
   return results;
 }
 
-/** Scheduler: sync every client that has an ad account mapped (last 3 days, to pick up late attribution). */
-export async function syncAllAds() {
-  const clients = await asSystem((tx) => tx<{ id: string }[]>`select id from agency.clients where status = 'active' and (meta_ad_account_id is not null or google_ads_customer_id is not null)`);
-  let ok = 0, failed = 0, skipped = 0;
-  for (const c of clients) for (const r of await syncClientAds(c.id, 3)) r.status === "success" ? ok++ : r.status === "failed" ? failed++ : skipped++;
-  return { clients: clients.length, ok, failed, skipped };
+/**
+ * Scheduler: sync clients with a mapped ad account (last 3 days, for late attribution), stalest first.
+ * Stops starting new clients once `deadline` (epoch ms) is near, so the request stays under the host's
+ * 120 s limit (Hostinger); the remaining clients are picked up on the next run.
+ */
+export async function syncAllAds(deadline = Date.now() + 90_000) {
+  const clients = await asSystem((tx) => tx<{ id: string }[]>`
+    select c.id from agency.clients c
+     where c.status = 'active' and (c.meta_ad_account_id is not null or c.google_ads_customer_id is not null)
+     order by (select max(started_at) from agency.sync_runs r where r.client_id = c.id and r.status = 'success') asc nulls first`);
+  let ok = 0, failed = 0, skipped = 0, deferred = 0;
+  for (const c of clients) {
+    if (Date.now() > deadline - 20_000) { deferred++; continue; }
+    for (const r of await syncClientAds(c.id, 3)) r.status === "success" ? ok++ : r.status === "failed" ? failed++ : skipped++;
+  }
+  return { clients: clients.length, ok, failed, skipped, deferred };
 }

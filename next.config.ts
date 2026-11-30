@@ -4,6 +4,8 @@ const prod = process.env.NODE_ENV === "production";
 // Content-Security-Policy (with a per-request nonce) is set in src/proxy.ts.
 
 const nextConfig: NextConfig = {
+  // Hostinger runs Next.js from the standalone server output (single Node process).
+  output: "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["postgres"],
   async headers() {

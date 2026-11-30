@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { asUser } from "@/db/sql";
-import { addActivity, deleteLead, insertLead, insertTask, rescoreLead, updateLead, type CustomField } from "@/db/crm";
+import { addActivity, deleteLead, findExistingLead, insertLead, insertTask, rescoreLead, updateLead, type CustomField } from "@/db/crm";
 import { audit } from "@/db/audit";
 import { requireStaff } from "@/services/auth";
-import { addNote, changeStage, createLead, logCall } from "@/services/leads";
+import { addNote, changeStage, createLead, DuplicateLeadError, logCall } from "@/services/leads";
 import { callSchema, fd2obj, leadSchema, taskSchema } from "@/services/schemas";
 import { qualifyLeadWithAi } from "@/services/aiService";
 import { LEAD_ALIASES, mapHeaders, normaliseSource, parseCsv, toNumber } from "@/services/csv";
@@ -29,7 +29,8 @@ export async function createLeadAction(_: ActionState, fd: FormData): Promise<Ac
   const p = leadSchema.safeParse(fd2obj(fd));
   if (!p.success) return fail(p.error.issues[0].message);
   let id: string;
-  try { id = await createLead(u, { ...p.data, custom: customFrom(fd) }); } catch (e) { return fail(e instanceof Error ? e.message : "Could not add lead"); }
+  try { id = await createLead(u, { ...p.data, custom: customFrom(fd) }); }
+  catch (e) { return fail(e instanceof DuplicateLeadError ? `${e.message}. Open it from Leads (search by phone) instead of creating a duplicate.` : e instanceof Error ? e.message : "Could not add lead"); }
   revalidatePath("/leads");
   redirect(`/leads/${id}`);
 }
@@ -134,7 +135,7 @@ export async function importLeadsAction(_: ActionState, fd: FormData): Promise<A
   if (map.name == null) return fail("Could not find a Name column");
   const fields = await asUser(u.userId, async (tx) => (await tx<{ custom_fields: CustomField[] }[]>`select custom_fields from agency.clients where id = ${clientId.data}`)[0]?.custom_fields ?? []);
   const header = rows[0].map((h) => h.toLowerCase().trim());
-  let created = 0; const errors: string[] = [];
+  let created = 0, merged = 0; const errors: string[] = [];
   for (const [i, r] of rows.slice(1, 2001).entries()) {
     const get = (k: string) => (map[k] != null ? r[map[k]]?.trim() : undefined);
     const custom: Record<string, string> = {};
@@ -142,13 +143,19 @@ export async function importLeadsAction(_: ActionState, fd: FormData): Promise<A
     const p = leadSchema.safeParse({ clientId: clientId.data, name: get("name") ?? "", phone: get("phone") ?? "", email: get("email") ?? "", city: get("city") ?? "",
       source: normaliseSource(get("source") ?? String(fd.get("defaultSource") ?? "other")), interest: get("interest") ?? "", budget: get("budget") ? String(toNumber(get("budget"))) : "" });
     if (!p.success) { errors.push(`Row ${i + 2}: ${p.error.issues[0].message}`); continue; }
-    await asUser(u.userId, (tx) => insertLead(tx, u.agencyId, { ...p.data, ownerId: null, stageKey: null, custom }));
-    created++;
+    const isNew = await asUser(u.userId, async (tx) => {
+      const dup = await findExistingLead(tx, clientId.data, p.data.phone, p.data.email);
+      if (dup) { await addActivity(tx, { agencyId: u.agencyId, clientId: clientId.data, leadId: dup.id, type: "system", body: "Repeat enquiry found in CSV import (not duplicated)", userId: u.userId }); return false; }
+      await insertLead(tx, u.agencyId, { ...p.data, ownerId: null, stageKey: null, custom });
+      return true;
+    });
+    if (isNew) created++; else merged++;
   }
-  await asUser(u.userId, (tx) => audit(tx, u, "lead.import", "client", clientId.data, { created, skipped: errors.length }));
+  await asUser(u.userId, (tx) => audit(tx, u, "lead.import", "client", clientId.data, { created, merged, skipped: errors.length }));
   // Bulk imports deliberately do NOT fire lead.created automations (avoids mass WhatsApp/email to old contacts).
   revalidatePath("/leads");
-  return created ? ok(`Imported ${created} lead${created === 1 ? "" : "s"}.${errors.length ? ` Skipped ${errors.length}: ${errors.slice(0, 3).join("; ")}` : ""}`) : fail(`Nothing imported. ${errors.slice(0, 3).join("; ")}`);
+  const mergedNote = merged ? ` ${merged} already existed (logged as repeat enquiries, not duplicated).` : "";
+  return created || merged ? ok(`Imported ${created} lead${created === 1 ? "" : "s"}.${mergedNote}${errors.length ? ` Skipped ${errors.length}: ${errors.slice(0, 3).join("; ")}` : ""}`) : fail(`Nothing imported. ${errors.slice(0, 3).join("; ")}`);
 }
 
 // ---------- Phase 2: messaging, consent, AI calls ----------

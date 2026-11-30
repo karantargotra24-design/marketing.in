@@ -1,0 +1,59 @@
+{
+  "at": "2026-11-30T03:51:28.499Z",
+  "base": "http://localhost:3000",
+  "note": "Test data; WhatsApp provider not connected, so the permitted follow-up is logged as skipped.",
+  "results": [
+    {
+      "name": "1. owner creates the dealership workspace (dealership pipeline)",
+      "ok": true
+    },
+    {
+      "name": "2. users and permissions: salesperson (member) + dealer principal (client portal)",
+      "ok": true
+    },
+    {
+      "name": "3. routing rule: new pilot leads go to the salesperson with a 15-min call task",
+      "ok": true
+    },
+    {
+      "name": "4-5. lead captured from a Meta lead form with source and consent recorded",
+      "ok": true
+    },
+    {
+      "name": "duplicate enquiry is merged, not duplicated",
+      "ok": true
+    },
+    {
+      "name": "6-7. qualified (score shown) and assigned to the salesperson",
+      "ok": true
+    },
+    {
+      "name": "8. permitted WhatsApp follow-up passes consent policy (provider not connected → logged as skipped)",
+      "ok": true
+    },
+    {
+      "name": "9. communication recorded (call) and follow-up task present",
+      "ok": true
+    },
+    {
+      "name": "10-11. stages New → Contacted → Test drive → Negotiation → Booked, with deal value",
+      "ok": true
+    },
+    {
+      "name": "12. client performance report shows the conversion",
+      "ok": true
+    },
+    {
+      "name": "salesperson sees the assigned lead and their task",
+      "ok": true
+    },
+    {
+      "name": "isolation: pilot principal sees only Pilot; rival principal sees nothing of Pilot",
+      "ok": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "ok": true
+    }
+  ]
+}

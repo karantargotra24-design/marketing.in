@@ -215,3 +215,15 @@ export async function listNotifications(tx: Tx, userId: string) {
   return tx<{ id: string; title: string; body: string | null; link: string | null; read_at: Date | null; created_at: Date }[]>`
     select id, title, body, link, read_at, created_at from agency.notifications where user_id = ${userId} order by created_at desc limit 30`;
 }
+
+/** Duplicate guard: an existing lead of the same client with the same phone (last 10 digits) or email. */
+export async function findExistingLead(tx: Tx, clientId: string, phone: string | null, email: string | null) {
+  const last10 = (phone ?? "").replace(/\D/g, "").slice(-10);
+  if (last10.length < 10 && !email) return null;
+  const [l] = await tx<{ id: string; name: string }[]>`
+    select id, name from agency.leads where client_id = ${clientId}
+      and ((${last10.length === 10} and right(regexp_replace(coalesce(phone,''), '\\D', '', 'g'), 10) = ${last10})
+        or (${email ?? null}::text is not null and lower(email) = lower(${email ?? null})))
+    order by created_at desc limit 1`;
+  return l ?? null;
+}

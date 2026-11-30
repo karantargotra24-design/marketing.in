@@ -15,6 +15,9 @@ export async function SystemPanel({ u }: { u: SessionUser }) {
     errors: await tx<{ id: number; source: string; message: string; created_at: Date }[]>`select id, source, message, created_at from agency.error_events order by created_at desc limit 15`,
     ai: await tx<{ day: Date; replies: number; errors: number; tokens_in: number; tokens_out: number }[]>`select * from agency.ai_usage(30)`,
     msgs: await tx<{ channel: string; status: string; n: number }[]>`select channel, status, count(*)::int as n from agency.messages where created_at > now() - interval '7 days' group by 1, 2 order by 1, 3 desc`,
+    lastBackup: (await tx<{ created_at: Date; detail: { bytes?: number } }[]>`select created_at, detail from agency.job_runs where job = 'backup' and status = 'success' order by created_at desc limit 1`)[0] ?? null,
+    payments: (await tx<{ n: number; last: Date | null; unknown: number }[]>`select count(*)::int as n, max(created_at) as last, count(*) filter (where result like 'unknown%')::int as unknown
+      from agency.billing_events where created_at > now() - interval '30 days'`)[0],
     syncs: await tx<{ provider: string; status: string; rows: number; error: string | null; started_at: Date }[]>`select provider, status, rows, error, started_at from agency.sync_runs order by started_at desc limit 10`,
   }));
   const lastJob = d.jobs[0]?.created_at;
@@ -22,6 +25,12 @@ export async function SystemPanel({ u }: { u: SessionUser }) {
   const ai = d.ai.reduce((s, r) => ({ replies: s.replies + Number(r.replies), errors: s.errors + Number(r.errors), tokens: s.tokens + Number(r.tokens_in) + Number(r.tokens_out) }), { replies: 0, errors: 0, tokens: 0 });
   return (
     <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Stat label="Last verified backup" value={d.lastBackup ? formatDateTime(d.lastBackup.created_at) : "None recorded"}
+          sub={d.lastBackup ? `${Math.round((d.lastBackup.detail.bytes ?? 0) / 1024)} KB · scripts/backup.sh` : "Run scripts/backup.sh daily (see DEPLOYMENT.md)"} />
+        <Stat label="Payment webhooks (30 days)" value={d.payments.n} sub={d.payments.last ? `last ${formatDateTime(d.payments.last)}${d.payments.unknown ? ` · ${d.payments.unknown} unmatched` : ""}` : "none received"} />
+        <Stat label="Application" value="Running" sub={`Node ${process.version} · ${process.env.NODE_ENV}`} />
+      </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Database" value={`${latency} ms`} sub={`${d.migrations.length} migrations applied`} />
         <Stat label="Scheduler" value={cronStale ? "Stale" : "OK"} sub={lastJob ? `last run ${formatDateTime(lastJob)}` : "never ran: set up the cron job"} />

@@ -1,0 +1,47 @@
+# Integration status
+
+Date: 30 Nov 2026.
+
+**Legend:**
+- **Simulated:** exercised end to end on the production build, using correctly signed requests made with *local test secrets*.
+- **Real provider:** an authenticated request was made to the provider and its response verified.
+
+**No real-provider test has been possible yet.** No provider credentials are configured. You declined the Razorpay test-key form, and Anthropic keys can only be added as an environment variable.
+
+| Integration | Implementation | Simulated test | Real provider test | Status |
+|---|---|---|---|---|
+| **Anthropic** (7 agents, AI lead qualification) | ✅ Official SDK, `claude-opus-5-5`, refusal fallback, per-user rate limit, token/latency logging, owner usage view, client context loaded under the user's RLS | Partial: conversations save; replies blocked with an honest "requires credentials" notice | ❌ Not tested | **Blocked: needs `ANTHROPIC_API_KEY`** |
+| **WhatsApp Cloud API** (Graph v26) | ✅ Templates and session text; opt-in, STOP and 24h-window enforcement; inbound webhook creates/attaches leads; forward-only delivery status; idempotent | ✅ Handshake, bad signatures, inbound, dedupe, STOP, statuses, policy, pilot follow-up (logged as skipped) | ❌ Not tested | **Blocked: needs Meta Business verification, number, token, app secret, approved templates** |
+| **Resend** | ✅ Send with one-click unsubscribe; Svix-verified webhooks; bounce/complaint → suppression (`email_opted_out_at`) | ✅ Bounce suppression, bad-signature rejection | ❌ Not tested | **Blocked: needs `RESEND_API_KEY`, verified domain, webhook secret** |
+| **Meta Ads** (Marketing API v26) | ✅ Ad-level daily insights → ad set and campaign rollups; leads/purchases without double counting; paging; sync log; "Sync now"; 90 s-budgeted scheduler | Mapping unit-tested; CSV fallback e2e-tested | ❌ Not tested | **Blocked: needs a system-user token with `ads_read` + ad account IDs** |
+| **Google Ads** (API v26) | ✅ OAuth refresh → `searchStream` GAQL (campaign / ad group / ad × day), micros → ₹ | Mapping unit-tested | ❌ Not tested | **Blocked: needs developer token (Basic access), OAuth client + refresh token** |
+| **Razorpay** | ✅ Plans, subscriptions, payment links, signed + idempotent webhooks, portal gating, manual mark-paid fallback | ✅ Paid webhook, duplicate event, bad signature, portal gate | ❌ Not tested | **Blocked: needs `rzp_test_` keys + webhook secret (test mode first)** |
+| **ElevenLabs** (Agents + Twilio/SIP) | ✅ Outbound call API; consent + Ready agent + 10:00–19:00 IST checks; post-call transcript, outcome and human hand-off task | ✅ Transcript, hand-off task, bad signature; policy unit-tested | ❌ Not tested | **Blocked: paid account + DLT-registered number + legal review (TRAI)** |
+| Inbound lead webhook (built in) | ✅ JSON/form, consent capture, duplicate merge | ✅ | n/a (our own endpoint) | **Working** |
+| CSV import/export (built in) | ✅ Duplicate merge, formula-safe export | ✅ | n/a | **Working** |
+
+## How to bring each one live (in this order for the pilot)
+
+1. **Anthropic:**
+   1. Add `ANTHROPIC_API_KEY` in Hostinger's environment variables.
+   2. Redeploy.
+   3. Integrations → Test connection.
+   4. Ask each agent one question.
+   5. Check Settings → System → AI.
+2. **WhatsApp:**
+   1. Finish Meta Business verification.
+   2. Add the number and create a system-user token.
+   3. Submit templates (e.g. `creta_offer_followup`).
+   4. Set the webhook to `https://os.scapemedia.in/api/webhooks/whatsapp`.
+   5. Message your own number first.
+3. **Razorpay (test mode):**
+   1. Add the `rzp_test_` keys and webhook secret.
+   2. Create a ₹1 payment link.
+   3. Pay with test credentials.
+   4. Check the invoice changes to paid.
+4. **Resend:**
+   1. Verify the `scapemedia.in` sending domain (DNS TXT records; **needs your approval**).
+   2. Send to yourself and test unsubscribe.
+5. **Meta Ads:** map the pilot's `act_` ID, "Sync now", then compare spend with Ads Manager.
+6. **Google Ads:** only if the pilot runs Google; developer-token approval takes days.
+7. **ElevenLabs:** last, after legal review.

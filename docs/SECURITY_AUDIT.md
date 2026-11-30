@@ -1,0 +1,65 @@
+# Security audit: ScapeMedia Growth OS
+
+Date: 30 Nov 2026 · Scope: the code on branch `ccr-f9efde9b-s15aac`, tested as a production standalone build locally.
+
+**Not yet checked:** the Hostinger runtime itself and live provider accounts. They aren't deployed or connected yet.
+
+## Summary
+
+| Severity | Open | Fixed this phase |
+|---|---|---|
+| Critical | 0 | 0 |
+| High | 0 | 0 |
+| Medium | 2 (deployment-dependent, see M1–M2) | 2 (F1 client could read internal notes; F2 members could create/delete AI agents) |
+| Low | 5 | 3 (F3 plan edits, F4 log tampering, duplicate leads) |
+
+**No critical or high findings remain open.** The two open Medium items can only be closed by verifying them on the Hostinger staging deployment.
+
+## Checks performed (and evidence)
+
+| Area | Result | Evidence |
+|---|---|---|
+| Authentication | scrypt (N=16384) hashes, timing-safe verify, dummy hash for unknown users, generic error message, 8 failed attempts per 10 min per IP + email | `src/lib/password.ts`, `src/services/auth.ts`, e2e "rejects wrong password" |
+| Sessions | 32-byte random token; only the SHA-256 is stored; HttpOnly, SameSite=Lax, Secure on https; 14-day expiry; revocable; expired sessions purged by cron | e2e: logout, password change revokes other sessions |
+| Password change | Requires the current password, 12+ characters, signs out other devices, audit-logged | Phase 2 e2e step |
+| Authorization | Role check in every server action and route; RLS as the second layer | `requireStaff/requireOwner`; RLS suites |
+| Multi-tenant isolation | 32/32 tables with RLS; tenant-reference triggers; 5 SQL suites; pilot e2e with a rival dealership | `docs/RLS_AUDIT.md` |
+| CSRF | Next.js server actions check Origin; SameSite cookies; the only cookie-authenticated GET (CSV export) has no side effects; unsubscribe links are HMAC-signed | code review |
+| XSS | React escaping everywhere; no `dangerouslySetInnerHTML` or `eval`; per-request **nonce CSP with `strict-dynamic`** (no inline scripts) | grep; e2e "no CSP violations" |
+| SQL injection | Tagged-template queries throughout; the 5 `tx.unsafe` sites use `$n` parameters and constant column lists only | grep review |
+| SSRF | Outbound automation webhooks: https only, DNS-resolved private/loopback/link-local ranges blocked, no redirects, 8 s timeout. Provider base URLs come only from server env vars. | `src/integrations/safeFetch.ts` |
+| Webhook security | HMAC on the raw body (Meta, Razorpay, Svix/Resend, ElevenLabs); timing-safe compare; replay windows; **503 when the secret isn't configured**; size limits; idempotency on event/message IDs | 4 unit tests + Phase 2 e2e |
+| Rate limiting | Login, lead webhook (60/min), WhatsApp webhook, WhatsApp/email sends, AI, AI calls, ad sync, integration tests | `src/lib/rateLimit.ts` |
+| Secrets | Server env only; 0 secret values found in browser bundles (scanned `.next/static` for each value); logs redact secret-like keys; `.env.local` git-ignored; webhook tokens and password hashes unreadable by API roles | scan output in the Phase 3 run |
+| Dev settings in production | App refuses to start with a dev-looking `SESSION_SECRET` or a non-https `APP_URL` | unit test `env.test.ts` |
+| Security headers | CSP (nonce), HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, no X-Powered-By | `curl -I` on the production build |
+| HTTPS | HSTS + `upgrade-insecure-requests`; Hostinger "Force HTTPS" to be enabled at deploy | DEPLOYMENT.md |
+| File uploads | CSV only, 2–3 MB caps, parsed in memory, never stored or served; formula injection neutralised on export | code + unit test |
+| Error leakage | Generic API errors; Next.js hides server-action error details in production (digest only); `error.tsx` suppresses SQL-like messages | curl checks |
+| Audit logging | Append-only `audit_logs` (no update/delete grants): creates, updates, exports, consent, logins, password changes, billing, integration tests | RLS audit #7 |
+| Dependencies | `npm audit --omit=dev`: 0 vulnerabilities | Phase 3 run |
+| Backups | `scripts/backup.sh`: custom-format dumps, integrity check, `chmod 600`, 14-day retention, run recorded in `job_runs`; restore drill matched row counts | Phase 2 + Phase 3 runs |
+
+## Open findings
+
+| ID | Severity | Finding | Plan |
+|---|---|---|---|
+| M1 | Medium | **Outbound database connectivity from Hostinger isn't verified.** Shared and managed hosting may restrict outbound ports 5432/6543 to Supabase. If they're blocked, the app can't run there. | Gate 2 staging test: deploy only the `/api/health` check to a staging subdomain and confirm `db: up`. Needs your approval. |
+| M2 | Medium | Hostinger's limits (120 s request timeout, one process, no background workers) are documented by Hostinger but not yet observed on your account. | The scheduler is now time-budgeted (≤ 90 s, resumable). Verify on staging. |
+| L1 | Low | Rate limits are in memory (one Node process on Hostinger, so they work; they would weaken if scaled to several instances). | Accept for the pilot. |
+| L2 | Low | The style CSP keeps `'unsafe-inline'` (only inline `style` attributes; there's no user-controlled CSS). | Accept. |
+| L3 | Low | No 2FA for staff. | Next phase. |
+| L4 | Low | `job_runs` and system `error_events` are global across agencies (no tenant data in them). | Accept while there's one agency. |
+| L5 | Low | AI prompt injection: lead text is passed to the model. Output is shown as text only, and agents can't act, so the impact is limited to misleading text. | Accept; staff review AI notes. |
+
+## Privileged database access review (`asSystem`, RLS bypass)
+
+- **42 call sites across 15 files**, each reviewed for explicit scoping.
+- **Login and session lookups:** by token hash or email.
+- **Webhooks:** by unguessable client token, provider message id, or signed event.
+- **Automation engine and scheduler:** filter by `agency_id` of the event.
+- **Team and client-login creation:** owner-only, checks `agency_id`.
+- **Client settings:** reads the webhook token with `agency_id = <signed-in user's agency>`.
+- **Monitoring inserts:** no user input in identifiers.
+
+None of these accept a client- or agency-id from the browser without an ownership check.

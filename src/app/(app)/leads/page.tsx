@@ -64,18 +64,18 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           ) : (
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th>Lead</th><th>Client</th><th>Stage</th><th>Score</th><th>Source</th><th>Owner</th><th className="text-right">Value</th><th>Follow-up</th><th className="text-right">Added</th></tr></thead>
+                <thead><tr><th>Lead</th><th className="hidden xl:table-cell">Client</th><th>Stage</th><th className="hidden sm:table-cell">Score</th><th className="hidden lg:table-cell">Source</th><th className="hidden md:table-cell">Owner</th><th className="hidden xl:table-cell text-right">Value</th><th className="hidden lg:table-cell">Follow-up</th><th className="hidden 2xl:table-cell text-right">Added</th></tr></thead>
                 <tbody>{d.leads.map((l) => (
                   <tr key={l.id}>
-                    <td className="max-w-[240px]"><Link href={`/leads/${l.id}`} className="font-medium hover:underline">{l.name}</Link><div className="truncate text-[12px] text-muted">{l.phone ?? l.email ?? "—"}{l.interest ? ` · ${l.interest}` : ""}</div></td>
-                    <td className="text-muted">{l.client_name}</td>
+                    <td className="max-w-[260px]"><Link href={`/leads/${l.id}`} className="font-medium hover:underline">{l.name}</Link><div className="truncate text-[12px] text-muted">{l.phone ?? l.email ?? "—"}{l.interest ? ` · ${l.interest}` : ""}</div><div className="truncate text-[12px] text-faint xl:hidden">{l.client_name}</div><div className="mt-1 sm:hidden"><ScoreBadge score={l.score} /></div></td>
+                    <td className="hidden max-w-[180px] truncate text-muted xl:table-cell">{l.client_name}</td>
                     <td><StageBadge label={l.stage_label} kind={l.stage_kind} /></td>
-                    <td><ScoreBadge score={l.score} /></td>
-                    <td className="text-muted">{SOURCE_LABELS[l.source] ?? l.source}</td>
-                    <td>{l.owner_name ? <span className="flex items-center gap-2"><Avatar name={l.owner_name} size={22} />{l.owner_name}</span> : <span className="text-faint">Unassigned</span>}</td>
-                    <td className="num text-right">{formatINRCompact(l.value ?? l.budget)}</td>
-                    <td className={l.next_follow_up_at && new Date(l.next_follow_up_at) < new Date() ? "text-bad" : "text-muted"}>{l.next_follow_up_at ? relativeTime(l.next_follow_up_at) : "—"}</td>
-                    <td className="text-right text-[12px] text-muted">{relativeTime(l.created_at)}</td>
+                    <td className="hidden sm:table-cell"><ScoreBadge score={l.score} /></td>
+                    <td className="hidden text-muted lg:table-cell">{SOURCE_LABELS[l.source] ?? l.source}</td>
+                    <td className="hidden whitespace-nowrap md:table-cell">{l.owner_name ? <span className="flex items-center gap-2"><Avatar name={l.owner_name} size={22} />{l.owner_name}</span> : <span className="text-faint">Unassigned</span>}</td>
+                    <td className="num hidden text-right xl:table-cell">{formatINRCompact(l.value ?? l.budget)}</td>
+                    <td className={`hidden whitespace-nowrap lg:table-cell ${l.next_follow_up_at && new Date(l.next_follow_up_at) < new Date() ? "text-bad" : "text-muted"}`}>{l.next_follow_up_at ? relativeTime(l.next_follow_up_at) : "—"}</td>
+                    <td className="hidden whitespace-nowrap text-right text-[12px] text-muted 2xl:table-cell">{relativeTime(l.created_at)}</td>
                   </tr>))}
                 </tbody>
               </table>

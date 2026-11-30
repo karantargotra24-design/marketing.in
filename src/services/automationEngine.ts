@@ -175,7 +175,7 @@ async function executeAction(tx: Tx, ev: AutomationEvent, lead: LeadFacts | null
 }
 
 /** Scheduler entry point: emits lead.stale and task.overdue for every agency. Idempotent per day via automation_runs. */
-export async function runScheduledChecks() {
+export async function runScheduledChecks(deadline = Date.now() + 60_000) {
   const autos = await asSystem((tx) => tx<{ id: string; agency_id: string; trigger: Trigger }[]>`
     select id, agency_id, trigger from agency.automations where enabled and trigger in ('lead.stale','task.overdue')`);
   const events = new Map<string, AutomationEvent>(); // one event per entity even if several automations listen
@@ -195,6 +195,10 @@ export async function runScheduledChecks() {
       for (const t of tasks) events.set(`task:${t.id}`, { agencyId: a.agency_id, trigger: "task.overdue", taskId: t.id, leadId: t.lead_id ?? undefined });
     }
   }
-  for (const ev of events.values()) await runAutomations(ev);
-  return { events: events.size };
+  let processed = 0;
+  for (const ev of events.values()) {
+    if (Date.now() > deadline) break; // remaining events are picked up next run (dedup above prevents repeats)
+    await runAutomations(ev); processed++;
+  }
+  return { events: events.size, processed };
 }

@@ -16,4 +16,7 @@ pg_dump --format=custom --no-owner --no-privileges --table=public.scapeos_migrat
 pg_restore --list "$FILE" > /dev/null   # verify the archive is readable
 chmod 600 "$FILE" "$DIR/growth-os-$STAMP.migrations.dump"
 find "$DIR" -name 'growth-os-*' -mtime "+$KEEP" -delete
+SIZE=$(stat -c %s "$FILE" 2>/dev/null || stat -f %z "$FILE")
+# Record the run so Settings → System shows the last verified backup (no file paths or secrets stored).
+psql "$DATABASE_URL" -q -c "insert into agency.job_runs (job, status, detail) values ('backup', 'success', jsonb_build_object('bytes', $SIZE, 'verified', true))" >/dev/null || echo "warning: could not record backup run"
 echo "backup ok: $FILE ($(du -h "$FILE" | cut -f1))"

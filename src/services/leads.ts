@@ -1,13 +1,19 @@
 import "server-only";
 import { asUser } from "@/db/sql";
-import { addActivity, insertLead, rescoreLead, type NewLead } from "@/db/crm";
+import { addActivity, findExistingLead, insertLead, rescoreLead, type NewLead } from "@/db/crm";
 import { audit } from "@/db/audit";
 import type { SessionUser } from "./auth";
 import { runAutomations } from "./automationEngine";
 
-/** Creates a lead as the signed-in user (RLS applies), logs it, then runs lead.created automations. */
+export class DuplicateLeadError extends Error {
+  constructor(public leadId: string, public leadName: string) { super(`This person is already a lead: ${leadName}`); }
+}
+
+/** Creates a lead as the signed-in user (RLS applies), logs it, then runs lead.created automations. Refuses duplicates. */
 export async function createLead(u: SessionUser, input: NewLead, via = "manual") {
   const id = await asUser(u.userId, async (tx) => {
+    const dup = await findExistingLead(tx, input.clientId, input.phone, input.email);
+    if (dup) throw new DuplicateLeadError(dup.id, dup.name);
     const id = await insertLead(tx, u.agencyId, input);
     await addActivity(tx, { agencyId: u.agencyId, clientId: input.clientId, leadId: id, type: "system", body: `Lead created (${via})`, userId: u.userId });
     await audit(tx, u, "lead.create", "lead", id, { via, source: input.source });

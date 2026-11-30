@@ -1,6 +1,6 @@
 
 import { asSystem } from "@/db/sql";
-import { addActivity, insertLead, type CustomField } from "@/db/crm";
+import { addActivity, findExistingLead, insertLead, type CustomField } from "@/db/crm";
 import { leadSchema } from "@/services/schemas";
 import { normaliseSource, toNumber } from "@/services/csv";
 import { runAutomations } from "@/services/automationEngine";
@@ -43,8 +43,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     if (v != null && String(v).trim()) custom[f.key] = String(v).slice(0, 300);
   }
 
+  const dup = await asSystem(async (tx) => {
+    const d = await findExistingLead(tx, client.id, p.data.phone, p.data.email);
+    if (d) await addActivity(tx, { agencyId: client.agency_id, clientId: client.id, leadId: d.id, type: "system", actorType: "system",
+      body: `Repeat enquiry via webhook (source: ${p.data.source}${p.data.interest ? `, interest: ${p.data.interest}` : ""})` });
+    return d;
+  });
+  if (dup) return Response.json({ ok: true, id: dup.id, duplicate: true }, { status: 200 }); // no new lead, no automations re-fired
   const id = await asSystem(async (tx) => {
     const id = await insertLead(tx, client.agency_id, { ...p.data, ownerId: null, stageKey: null, custom });
+    // Consent captured by the form itself (e.g. an unticked-by-default checkbox). Stored with its source for audit.
+    const yes = (k: string) => ["true", "1", "yes", "on"].includes(s(k).toLowerCase());
+    if (yes("whatsapp_consent") || yes("call_consent"))
+      await tx`update agency.leads set whatsapp_opt_in = ${yes("whatsapp_consent")}, call_consent = ${yes("call_consent")},
+               whatsapp_opt_in_source = ${yes("whatsapp_consent") ? `Lead form consent checkbox (${s("form_name") || "webhook"}, ${new Date().toISOString().slice(0, 10)})` : null}
+               where id = ${id}`;
     await addActivity(tx, { agencyId: client.agency_id, clientId: client.id, leadId: id, type: "system", body: `Lead received via webhook${s("utm_campaign") ? ` (campaign: ${s("utm_campaign")})` : ""}`, actorType: "system" });
     return id;
   });
