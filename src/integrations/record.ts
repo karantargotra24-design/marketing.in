@@ -1,7 +1,7 @@
 import "server-only";
 import { asSystem, type Tx } from "@/db/sql";
 import { log } from "@/lib/log";
-import { credentialFingerprint, isTestable, runProviderTest, type TestResult } from "./providerTests";
+import { credentialFingerprint, isTestable, PROVIDER_ENV, runProviderTest, type TestResult } from "./providerTests";
 import { isProviderDisabled, SWITCHABLE, type ProviderId } from "./state";
 import { sendWebhook } from "./channels";
 import { outboundSecret } from "./webhookSigning";
@@ -62,4 +62,34 @@ export async function verifyAllIntegrations(deadline: number) {
     }
   }
   return signing ? { ...out, outbound_webhook: signing.ok ? "ok" : signing.kind } : out;
+}
+
+/**
+ * Every scheduler tick (cheap, local check): a provider whose credentials appeared or changed since its last recorded test
+ * (HMAC fingerprint differs) is re-tested right away, so new or rotated credentials are verified within ~15 minutes.
+ * Unchanged credentials make no provider call. Read-only tests only.
+ */
+export async function verifyChangedCredentials(deadline: number) {
+  const out: Record<string, string> = {};
+  const agencies = await asSystem((tx) => tx<{ id: string }[]>`select id from agency.agencies`);
+  let signing: TestResult | null = null;
+  for (const a of agencies) {
+    const rows = await asSystem((tx) => tx<{ provider: string; fp: string | null }[]>`
+      select provider, config->>'fp' as fp from agency.integrations where agency_id = ${a.id}`);
+    const fp = new Map(rows.map((r) => [r.provider, r.fp]));
+    for (const id of [...SWITCHABLE, "outbound_webhook"]) {
+      if (Date.now() > deadline) return { ...out, stopped: "time budget" };
+      const configured = id === "outbound_webhook" ? Boolean(outboundSecret()) : PROVIDER_ENV[id]?.required.every((n) => process.env[n]?.trim());
+      if (!configured || fp.get(id) === credentialFingerprint(id)) continue;
+      if (id !== "outbound_webhook" && (await isProviderDisabled(a.id, id as ProviderId))) continue;
+      const r = id === "outbound_webhook" ? (signing ??= await testOutboundWebhook(null)) : await runProviderTest(id);
+      await asSystem(async (tx) => {
+        await recordTest(tx, a.id, id, r);
+        await tx`insert into agency.audit_logs (agency_id, actor_type, action, entity, details)
+                 values (${a.id}, 'system', ${r.ok ? "integration.connected" : "integration.failed"}, 'integration', ${tx.json({ provider: id, kind: r.kind, reason: "credentials changed" } as never)})`;
+      });
+      out[id] = r.ok ? "ok" : r.kind;
+    }
+  }
+  return out;
 }

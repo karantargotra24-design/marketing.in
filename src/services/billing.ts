@@ -11,6 +11,8 @@ const auth = () => `Basic ${Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${proces
 
 async function rp<T>(path: string, body: unknown): Promise<T> {
   if (!razorpayConfigured()) throw new Error("Razorpay not connected (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET)");
+  // Real money needs an explicit owner decision: live keys can only create plans/subscriptions/links with RAZORPAY_ALLOW_LIVE=1.
+  if (razorpayMode() === "live" && process.env.RAZORPAY_ALLOW_LIVE !== "1") throw new Error("Live Razorpay keys are blocked until the owner sets RAZORPAY_ALLOW_LIVE=1");
   const res = await fetch(`${BASE()}${path}`, { method: "POST", signal: AbortSignal.timeout(15000), headers: { authorization: auth(), "content-type": "application/json" }, body: JSON.stringify(body) });
   const json = (await res.json().catch(() => ({}))) as T & { error?: { description?: string; code?: string } };
   if (!res.ok) throw new Error(`Razorpay ${res.status}: ${json.error?.description ?? json.error?.code ?? "error"}`);
@@ -24,13 +26,14 @@ export async function createRazorpayPlan(p: { name: string; amountPaise: number;
   return r.id;
 }
 export async function createRazorpaySubscription(p: { planRazorpayId: string; totalCount: number; clientId: string; subscriptionId: string }) {
-  return rp<{ id: string; short_url: string; status: string }>("/subscriptions", { plan_id: p.planRazorpayId, total_count: p.totalCount, customer_notify: 1,
+  return rp<{ id: string; short_url: string; status: string }>("/subscriptions", { plan_id: p.planRazorpayId, total_count: p.totalCount, customer_notify: razorpayMode() === "live" ? 1 : 0,
     notes: { client_id: p.clientId, growth_os_subscription: p.subscriptionId } });
 }
 export async function createPaymentLink(p: { amountPaise: number; description: string; invoiceId: string; customer: { name: string; email?: string | null; contact?: string | null }; expireBy?: number }) {
   return rp<{ id: string; short_url: string; status: string }>("/payment_links", { amount: p.amountPaise, currency: "INR", description: p.description, reference_id: p.invoiceId,
     customer: { name: p.customer.name, ...(p.customer.email ? { email: p.customer.email } : {}), ...(p.customer.contact ? { contact: p.customer.contact } : {}) },
-    notify: { sms: Boolean(p.customer.contact), email: Boolean(p.customer.email) }, reminder_enable: true, notes: { growth_os_invoice: p.invoiceId },
+    // Test mode never asks Razorpay to SMS/email anyone; live mode notifies the customer as usual.
+    notify: { sms: razorpayMode() === "live" && Boolean(p.customer.contact), email: razorpayMode() === "live" && Boolean(p.customer.email) }, reminder_enable: razorpayMode() === "live", notes: { growth_os_invoice: p.invoiceId },
     ...(p.expireBy ? { expire_by: p.expireBy } : {}) });
 }
 

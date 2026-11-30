@@ -179,7 +179,7 @@ async function razorpay(env: Env, f: Fetch): Promise<TestResult> {
   const r = await call(f, "https://api.razorpay.com/v1/payments?count=1", { headers: { authorization: `Basic ${Buffer.from(`${id}:${env.RAZORPAY_KEY_SECRET!.trim()}`).toString("base64")}` } });
   if (r.status !== 200) return httpFailure("Razorpay", r.status, "json" in r ? str(pick(r.json, "error", "description")) : undefined);
   const warnings = has(env, "RAZORPAY_WEBHOOK_SECRET") ? [] : ["Payment/subscription updates need RAZORPAY_WEBHOOK_SECRET"];
-  if (mode === "LIVE") warnings.push("Live keys: real money. Use rzp_test_ keys on staging");
+  if (mode === "LIVE") warnings.push(env.RAZORPAY_ALLOW_LIVE === "1" ? "Live keys with RAZORPAY_ALLOW_LIVE=1: real money" : "Live keys: creating plans, subscriptions and payment links is blocked until RAZORPAY_ALLOW_LIVE=1");
   return result(true, "ok", `Keys valid (${mode} mode). Read-only check, nothing charged.`, warnings);
 }
 
