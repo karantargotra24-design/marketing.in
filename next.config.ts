@@ -21,6 +21,14 @@ const nextConfig: NextConfig = {
     }
     return config;
   },
+  // Friendly portal URLs. The real login pages are /login/admin and /login/client; these just point there
+  // (redirects run before src/proxy.ts, so signed-out visitors land on the right portal, query string kept).
+  async redirects() {
+    return [
+      { source: "/admin/login", destination: "/login/admin", permanent: false },
+      { source: "/client/login", destination: "/login/client", permanent: false },
+    ];
+  },
   async headers() {
     return [{
       source: "/(.*)",
