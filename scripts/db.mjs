@@ -65,7 +65,7 @@ async function bootstrap() {
     let [agency] = await tx`select id from agency.agencies where name = ${agencyName} limit 1`;
     if (!agency) [agency] = await tx`insert into agency.agencies (name, brand_name) values (${agencyName}, ${agencyName}) returning id`;
     let [user] = await tx`select id from auth.users where email = ${email}`;
-    if (!user) [user] = await tx`insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated') returning id`;
+    if (!user) [user] = await tx`select agency.create_login_user(${email}) as id`;
     await tx`insert into agency.credentials (user_id, password_hash) values (${user.id}, ${hashPassword(password)})
              on conflict (user_id) do update set password_hash = excluded.password_hash, updated_at = now()`;
     await tx`insert into agency.profiles (id, agency_id, full_name, role, email) values (${user.id}, ${agency.id}, ${name}, 'owner', ${email})

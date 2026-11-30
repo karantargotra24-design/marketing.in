@@ -96,9 +96,9 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
       const [a] = await sql`select agency_id from agency.profiles where role = 'owner' and email = ${owner.email}`;
       let blocked = false;
       try { await sql.begin(async (tx) => {
-        const [u] = await tx`insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${`dup.${RUN}@t.invalid`}, 'authenticated', 'authenticated') returning id`;
+        const [u] = await tx`select agency.create_login_user(${`dup.${RUN}@t.invalid`}) as id`;
         await tx`insert into agency.profiles (id, agency_id, role) values (${u.id}, ${a.agency_id}, 'owner')`;
-      }); } catch { blocked = true; }
+      }); } catch (e) { blocked = e.code === "23505"; if (!blocked) throw new Error(`expected unique violation, got ${e.code}: ${e.message}`); } // rolled back either way
       expect(blocked, "unique owner index must reject a second owner");
     }); else skip("a second owner cannot be created even directly in the database", "no DATABASE_URL for the test runner");
 

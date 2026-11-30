@@ -1,82 +1,82 @@
 {
-  "at": "2026-11-30T07:32:19.455Z",
+  "at": "2026-11-30T07:47:16.407Z",
   "base": "http://127.0.0.1:3000",
   "note": "Provider webhooks are simulated with local test secrets; no live provider was contacted.",
   "results": [
     {
       "name": "CSP uses a per-request nonce (no unsafe-inline scripts)",
       "ok": true,
-      "ms": 26
+      "ms": 34
     },
     {
       "name": "owner logs in",
       "ok": true,
-      "ms": 254
+      "ms": 255
     },
     {
       "name": "WhatsApp webhook: verify handshake + rejects bad signatures",
       "ok": true,
-      "ms": 27
+      "ms": 23
     },
     {
       "name": "signed inbound WhatsApp attaches to the lead, opens the 24h window, records opt-in",
       "ok": true,
-      "ms": 221
+      "ms": 209
     },
     {
       "name": "free-text reply is attempted and honestly logged as skipped (no WhatsApp API key)",
       "ok": true,
-      "ms": 351
+      "ms": 350
     },
     {
       "name": "STOP keyword opts the contact out",
       "ok": true,
-      "ms": 152
+      "ms": 134
     },
     {
       "name": "delivery status webhook moves forward only",
       "ok": true,
-      "ms": 39
+      "ms": 36
     },
     {
       "name": "consent requires a source",
       "ok": true,
-      "ms": 282
+      "ms": 276
     },
     {
       "name": "Resend webhook: bounce updates log and unsubscribes",
       "ok": true,
-      "ms": 21
+      "ms": 19
     },
     {
       "name": "ElevenLabs post-call webhook stores transcript and creates a human hand-off task",
       "ok": true,
-      "ms": 24
+      "ms": 23
     },
     {
       "name": "billing: plan + draft invoice, Razorpay webhook marks paid once (idempotent)",
       "ok": true,
-      "ms": 1143
+      "ms": 1182
     },
     {
       "name": "client portal: billing visible; access gated by subscription when required",
       "ok": true,
-      "ms": 1993
+      "ms": 2038
     },
     {
       "name": "member changes password; other sessions are revoked; new password works",
       "ok": true,
-      "ms": 2271
+      "ms": 2698
     },
     {
       "name": "scheduler records job runs; health endpoint reports details only with token",
       "ok": true,
-      "ms": 329
+      "ms": 275
     },
     {
       "name": "integrations page shows webhook URLs and honest status",
       "ok": true,
-      "ms": 481
+      "ms": 424
     },
     {
       "name": "no uncaught errors or CSP violations",

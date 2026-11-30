@@ -38,7 +38,7 @@ export async function createFirstOwner(input: { setupToken: string; agencyName: 
     const [exists] = await tx`select 1 from auth.users where lower(email) = ${email}`;
     if (exists) return { ok: false as const, error: "A login with this email already exists" };
     const [agency] = await tx<{ id: string }[]>`insert into agency.agencies (name, brand_name) values (${input.agencyName}, ${input.agencyName}) returning id`;
-    const [user] = await tx<{ id: string }[]>`insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated') returning id`;
+    const [user] = await tx<{ id: string }[]>`select agency.create_login_user(${email}) as id`;
     await tx`insert into agency.credentials (user_id, password_hash) values (${user.id}, ${hashPassword(input.password)})`;
     await tx`insert into agency.profiles (id, agency_id, full_name, role, email) values (${user.id}, ${agency.id}, ${input.fullName}, 'owner', ${email})`;
     await tx`insert into agency.audit_logs (agency_id, actor_type, actor_user_id, action, entity, entity_id, details)

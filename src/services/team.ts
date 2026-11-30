@@ -24,7 +24,7 @@ export async function createLogin(actor: SessionUser, input: {
       const [c] = await tx`select 1 from agency.clients where id = ${input.clientId ?? null} and agency_id = ${actor.agencyId}`;
       if (!c) throw new Error("Client not found");
     }
-    const [user] = await tx<{ id: string }[]>`insert into auth.users (id, email, aud, role) values (gen_random_uuid(), ${email}, 'authenticated', 'authenticated') returning id`;
+    const [user] = await tx<{ id: string }[]>`select agency.create_login_user(${email}) as id`;
     await tx`insert into agency.credentials (user_id, password_hash) values (${user.id}, ${hashPassword(input.password)})`;
     await tx`insert into agency.profiles (id, agency_id, full_name, role, email, must_change_password) values (${user.id}, ${actor.agencyId}, ${input.fullName}, ${input.role}, ${email}, true)`;
     if (input.role === "client") await tx`insert into agency.client_users (user_id, client_id, agency_id, client_role) values (${user.id}, ${input.clientId!}, ${actor.agencyId}, ${input.clientRole ?? "admin"})`;

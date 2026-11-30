@@ -42,6 +42,10 @@ begin
   begin perform agency.client_review_post(post, 'approved', ''); raise exception 'FAIL client member approved content';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
 
+  -- Nobody signed in may create login rows directly (only the app server login may call this)
+  begin perform agency.create_login_user('rogue@t.invalid'); raise exception 'FAIL authenticated created a login row';
+  exception when insufficient_privilege then null; when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+
   -- Client Admin: invoices + approvals
   perform set_config('request.jwt.claims', json_build_object('sub',cadm,'role','authenticated')::text, true);
   select count(*) into n from agency.invoices; assert n = 1, 'client admin sees invoices';
