@@ -25,6 +25,12 @@ const arg = (k) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 
 
 async function migrate() {
   await sql`create table if not exists public.scapeos_migrations (name text primary key, applied_at timestamptz default now())`;
+  // Supabase exposes "public" through its Data API: lock the tracking table down (RLS on, no grants to API roles).
+  await sql`alter table public.scapeos_migrations enable row level security`;
+  await sql.unsafe(`do $$ begin
+    if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on public.scapeos_migrations from anon; end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on public.scapeos_migrations from authenticated; end if;
+  end $$`);
   const dir = "supabase/migrations";
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
   const done = new Set((await sql`select name from public.scapeos_migrations`).map((r) => r.name));

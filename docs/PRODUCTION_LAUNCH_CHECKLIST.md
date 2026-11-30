@@ -13,7 +13,14 @@ Status today: **READY FOR STAGING.** Gates 1 and 5 are complete. Gate 2 is mostl
 
 - [x] Plan identified: `hostinger_unlimited_v6`. "Unlimited" is the renamed Business plan, which includes Node.js.
 - [ ] **You:** re-authorise the Hostinger connector, or confirm in hPanel that "Add website → Node.js app" is offered on this order and note its limits.
-- [ ] **You approve:** a staging Node.js app (`staging-os.scapemedia.in`) to prove outbound DB connectivity (finding M1) and the 120 s limit (M2).
+- [x] **Approved (30 Nov):** a staging Node.js app (`staging-os.scapemedia.in`) to prove outbound DB connectivity (finding M1) and the 120 s limit (M2).
+- [x] Staging database: new free Supabase project `growth-os-staging` (Mumbai, $0). It is separate from production `marketing-os`, which stays untouched and paused.
+  - 4 migrations applied, plus the locked-down tracking table.
+  - **5/5 RLS suites pass on real Supabase.**
+  - Security advisor: only the intentional deny-all tables are flagged (INFO).
+  - Staging owner login seeded; the password is kept in a private file, not in Git.
+- [ ] **Blocked:** Hostinger connector sign-in (re-authorise in claude.ai connector settings) → create the app, upload, build on Node 22.
+- [ ] **You:** paste the staging pooler URL (Supabase → growth-os-staging → Connect → Transaction pooler) into hPanel env vars as `DATABASE_URL`. Never in chat.
 
 ## Gate 3: Infrastructure (needs approval)
 

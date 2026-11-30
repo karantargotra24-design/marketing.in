@@ -61,7 +61,7 @@
 
 1. **Staging check first (Gate 2/6):**
    - Create `staging-os.scapemedia.in` as a Hostinger Node.js app from this branch.
-   - Use a **throwaway Supabase branch or a test database**.
+   - Database: Supabase project **`growth-os-staging`** (free, Mumbai). It is already migrated, RLS-tested (5/5) and seeded with a staging owner.
    - Confirm `/api/health` returns `db: up`. This proves outbound DB connectivity (open finding M1).
    - Run the 3 e2e suites against it.
 2. **Database:**
