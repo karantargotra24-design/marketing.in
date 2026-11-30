@@ -4,6 +4,13 @@
 
 **Status: PARTIALLY COMPLETE.** Everything is done and verified live, except signing in as the Super Admin. Only you know that password, so only you can do that check (1 minute, steps below).
 
+## After the handover (from the audit log, checked read-only)
+
+| Time (UTC) | Event |
+|---|---|
+| 13:13 | `demo@pahadiorigin.com` changed its own password, so the temporary password has been used up as designed. Its session ended afterwards, possibly because my final cleanup deleted the demo sessions. |
+| 14:41 | `admin@scapemedia.in` created an automation ("speed to lead"). So the Super Admin account is in active use, through the session it signed in with at 09:14. |
+
 ## Login URLs
 
 | Portal | URL | Notes |
