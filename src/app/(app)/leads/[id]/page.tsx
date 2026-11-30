@@ -79,7 +79,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         </div>
 
         <aside className="flex flex-col gap-4">
-          <Card>
+          <Card id="engage" className="scroll-mt-20">
             <CardHeader title="Engage" description="WhatsApp, email and AI calls with consent checks" />
             <Engage leadId={lead.id} consent={d.consent} messages={d.messages} waReady={whatsappConfigured()} emailReady={emailConfigured()} voiceReady={voiceConfigured()} agents={d.agents} hasEmail={Boolean(lead.email)}
               windowOpen={Boolean(d.consent.last_inbound_whatsapp_at && nowMs() - new Date(d.consent.last_inbound_whatsapp_at).getTime() < 24 * 3600e3)} />

@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const groups: NavGroup[] = staff ? [
     { label: "Overview", items: [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }] },
     { label: "CRM", items: [
-      { href: "/clients", label: "Clients", icon: "clients" }, { href: "/leads", label: "Leads", icon: "leads" },
+      { href: "/clients", label: "Clients", icon: "clients" }, { href: "/leads", label: "Leads", icon: "leads" }, { href: "/conversations", label: "Conversations", icon: "conversations" },
       { href: "/tasks", label: "Tasks", icon: "tasks", badge: openTasks } ] },
     { label: "Intelligence", items: [{ href: "/ai", label: "AI Center", icon: "ai" }, { href: "/voice", label: "Voice & calls", icon: "voice" }] },
     { label: "Marketing", items: [{ href: "/marketing", label: "Campaigns", icon: "campaigns" }, { href: "/content", label: "Content calendar", icon: "calendar" }] },
