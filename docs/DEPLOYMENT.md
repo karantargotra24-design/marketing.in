@@ -81,7 +81,9 @@ See [HOSTINGER_ACCOUNT_AUDIT.md](HOSTINGER_ACCOUNT_AUDIT.md).
 3. **App:**
    1. hPanel → Websites → Add website → **Node.js app**, domain `os.scapemedia.in`.
    2. Source: GitHub repo `marketing.in`, branch to be agreed (merge this branch first).
-   3. Node **22**. Install `npm ci`, build `npm run build`, start `npm start` (= `node .next/standalone/server.js`).
+   3. Node **22**, app type Next.js, build script **`build:webpack`**. Hostinger then publishes the standalone server itself.
+      - Don't use the default Turbopack `build` on Hostinger: its PostCSS worker is killed on shared hosting. This was seen on staging on 30 Nov.
+      - The webpack build passes the same 25/16/13 browser suites.
 4. **Environment variables:** add the variables from section 3, then redeploy.
 5. **Domain and SSL:**
    - Creating the subdomain website in hPanel adds the DNS record within the same account.

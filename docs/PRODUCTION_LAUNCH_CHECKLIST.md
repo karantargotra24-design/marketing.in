@@ -19,7 +19,12 @@ Status today: **READY FOR STAGING.** Gates 1 and 5 are complete. Gate 2 is mostl
   - **5/5 RLS suites pass on real Supabase.**
   - Security advisor: only the intentional deny-all tables are flagged (INFO).
   - Staging owner login seeded; the password is kept in a private file, not in Git.
-- [ ] **Blocked:** Hostinger connector sign-in (re-authorise in claude.ai connector settings) → create the app, upload, build on Node 22.
+- [x] **Staging app live (30 Nov):** `https://engaged-slateblue-quetzal-61.hostingersite.com`.
+  - Free temporary domain, so no DNS change.
+  - Archive upload, Node 22, `build:webpack`. Build and publish completed in about 1 minute.
+  - HTTPS, HSTS, CSP and frame headers verified live.
+  - Env vars set: APP_URL, SESSION_SECRET, CRON_SECRET, HEALTH_TOKEN.
+- [ ] **You:** add `DATABASE_URL` in hPanel for this site (Supabase growth-os-staging → Connect → **Transaction pooler**, port 6543; IPv4-compatible). Then health must show `db: up` (closes M1).
 - [ ] **You:** paste the staging pooler URL (Supabase → growth-os-staging → Connect → Transaction pooler) into hPanel env vars as `DATABASE_URL`. Never in chat.
 
 ## Gate 3: Infrastructure (needs approval)
