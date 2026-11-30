@@ -51,6 +51,14 @@ export async function SystemPanel({ u }: { u: SessionUser }) {
           <ul className="divide-y divide-line text-[12.5px]">{d.syncs.length === 0 && <li className="px-5 py-4 text-muted">No syncs yet.</li>}
             {d.syncs.map((s, i) => <li key={i} className="px-5 py-2"><Badge tone={s.status === "success" ? "good" : s.status === "failed" ? "bad" : "warn"}>{s.provider} · {s.status}</Badge> <span className="text-faint">{formatDateTime(s.started_at)} · {s.rows} rows</span>{s.error && <p className="text-muted">{s.error}</p>}</li>)}</ul></Card>
       </div>
+      <Card>
+        <CardHeader title="Backup" description="The free database plan keeps no automatic backups" />
+        <div className="flex flex-col gap-2 px-5 py-4 text-[13px]">
+          <p>Download a complete copy of this workspace (clients, leads, pipeline, tasks, content, campaigns, automations, billing records, team and logins). Restore it into a fresh database with <code>scripts/restore-backup.mjs</code>.</p>
+          <p className="text-warn">The file contains personal data and password hashes. Store it encrypted and off-site (for example an encrypted drive or password-manager attachment). Never email it.</p>
+          <div><a href="/api/backup" className="inline-flex rounded-lg border border-line px-3 py-1.5 font-medium hover:bg-surface-2" download>Download backup</a></div>
+        </div>
+      </Card>
       <Card><CardHeader title="Applied migrations" /><ul className="px-5 py-3 text-[12.5px]">{d.migrations.map((m) => <li key={m.name}><code>{m.name}</code> <span className="text-faint">· {formatDateTime(m.applied_at)}</span></li>)}</ul></Card>
     </div>
   );
