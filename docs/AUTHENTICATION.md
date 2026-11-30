@@ -37,6 +37,25 @@ Hiding a button is never the only control. Existing client logins became Client 
 3. Paste the setup key from the private staging env file. It was never committed or shown in chat.
 4. Choose your own email and password (12+ characters).
 
+## Two sign-in portals: ADMIN LOGIN and CLIENT LOGIN
+
+- **Pages:** `/login` shows exactly two options, **ADMIN LOGIN** (`/login/admin`) and **CLIENT LOGIN** (`/login/client`).
+  - Agency staff use ADMIN LOGIN: Super Admin, Agency Admin and Agency Team Member.
+  - Client logins use CLIENT LOGIN.
+- **Server-side enforcement:**
+  - Each page posts to its own server action, and a login succeeds only through its own portal.
+  - Using the wrong portal returns the same "Wrong email or password" as a bad password, and no session is issued.
+- **Separate sessions:** every session stores the portal it was created through (`agency.sessions.portal`, migration `20261204000001`). On every request it's rejected if it doesn't match the user's role class.
+- **Direct URLs:** a client session never renders staff pages, and a staff session never renders the client portal. Unauthenticated deep links open the matching login (`/portal…` → CLIENT LOGIN, everything else → ADMIN LOGIN). Sign-out returns to the user's own portal.
+- **Tests:** auth e2e, 26 steps (exact labels, routing, wrong-portal rejection, direct-URL blocks, session/portal binding, mobile). **Live staging: 23 passed + 3 database-only steps verified separately through the Supabase connector.**
+
+## Initial Super Admin (staging, 30 Nov 2026)
+
+- Created through the one-time `/setup` flow at your request, for login `admin@scapemedia.in` with the initial password you chose.
+- It's stored only as a scrypt hash and is **not** in source code, Git, logs or documentation.
+- The account is marked **must change password at first sign-in**. Verified live: ADMIN LOGIN goes straight to "Set your own password", and every other page and the CSV export are blocked until then.
+- Setup is now locked, and `SETUP_TOKEN` was removed from Hostinger.
+
 ## Passwords
 
 - **Hashing:** scrypt (N=16384, r=8, p=1, 16-byte salt). Comparisons are constant-time, and a dummy hash is checked for unknown emails, so timing doesn't reveal which emails exist.
