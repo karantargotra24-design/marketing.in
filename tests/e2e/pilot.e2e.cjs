@@ -47,7 +47,7 @@ async function addClientLogin(page, clientId, name, email, pw) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(!/^https?:\/\/(localhost|127\.0\.0\.1)/.test(BASE) && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const pilot = `Pilot Motors (test ${RUN})`, rival = `Rival Autos (test ${RUN})`;
@@ -164,7 +164,7 @@ async function addClientLogin(page, clientId, name, email, pw) {
   } catch { /* reported */ } finally {
     await browser.close(); await sql.end();
     const failed = results.filter((r) => !r.ok);
-    fs.writeFileSync(path.resolve(__dirname, "../../docs/e2e-pilot-results.json"), JSON.stringify({ at: new Date().toISOString(), base: BASE, note: "Test data; WhatsApp provider not connected, so the permitted follow-up is logged as skipped.", results }, null, 2));
+    fs.writeFileSync(process.env.RESULTS_FILE || path.resolve(__dirname, "../../docs/e2e-pilot-results.json"), JSON.stringify({ at: new Date().toISOString(), base: BASE, note: "Test data; WhatsApp provider not connected, so the permitted follow-up is logged as skipped.", results }, null, 2));
     console.log(`\n${results.length - failed.length}/${results.length} steps passed`);
     process.exit(failed.length ? 1 : 0);
   }

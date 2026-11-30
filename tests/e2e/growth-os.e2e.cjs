@@ -42,7 +42,7 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
 
 (async () => {
   expect(OWNER.email && OWNER.password, "Set OWNER_EMAIL and OWNER_PASSWORD");
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(!/^https?:\/\/(localhost|127\.0\.0\.1)/.test(BASE) && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   global.__page = page;
@@ -345,7 +345,7 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
   } catch { /* reported below */ } finally {
     await browser.close();
     const failed = results.filter((r) => !r.ok);
-    fs.writeFileSync(path.join(SHOTS, "..", "e2e-results.json"), JSON.stringify({ at: new Date().toISOString(), base: BASE, results }, null, 2));
+    fs.writeFileSync(process.env.RESULTS_FILE || path.join(SHOTS, "..", "e2e-results.json"), JSON.stringify({ at: new Date().toISOString(), base: BASE, results }, null, 2));
     console.log(`\n${results.length - failed.length}/${results.length} steps passed`);
     process.exit(failed.length ? 1 : 0);
   }

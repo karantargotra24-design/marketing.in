@@ -40,7 +40,7 @@ async function firstLogin(page, email, temp) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(!/^https?:\/\/(localhost|127\.0\.0\.1)/.test(BASE) && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && /Content Security Policy/i.test(m.text()) && errors.push(m.text()));
@@ -220,7 +220,7 @@ async function firstLogin(page, email, temp) {
   } catch { /* reported */ } finally {
     await browser.close(); await sql.end();
     const failed = results.filter((r) => !r.ok);
-    fs.writeFileSync(path.resolve(__dirname, "../../docs/e2e-phase2-results.json"), JSON.stringify({ at: new Date().toISOString(), base: BASE, note: "Provider webhooks are simulated with local test secrets; no live provider was contacted.", results }, null, 2));
+    fs.writeFileSync(process.env.RESULTS_FILE || path.resolve(__dirname, "../../docs/e2e-phase2-results.json"), JSON.stringify({ at: new Date().toISOString(), base: BASE, note: "Provider webhooks are simulated with local test secrets; no live provider was contacted.", results }, null, 2));
     console.log(`\n${results.length - failed.length}/${results.length} steps passed`);
     process.exit(failed.length ? 1 : 0);
   }

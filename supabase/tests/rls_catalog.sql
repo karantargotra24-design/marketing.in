@@ -17,6 +17,9 @@ begin
     bad := bad || ' no-policy:' || r.relname; end loop;
   for r in select table_name from information_schema.role_table_grants where table_schema = 'agency' and grantee = 'authenticated' and table_name in ('credentials','sessions') loop
     bad := bad || ' secret-table-granted:' || r.table_name; end loop;
+  for r in select distinct routine_name from information_schema.role_routine_grants where routine_schema = 'agency' and grantee in ('anon','PUBLIC') loop
+    bad := bad || ' fn-public:' || r.routine_name; end loop;
+  if has_function_privilege('authenticated', 'agency.create_login_user(text)', 'execute') then bad := bad || ' fn-authenticated:create_login_user'; end if;
   assert bad = '', 'catalog violations:' || bad;
   raise exception 'RLS_TEST_PASSED (rolled back)';
 end $$;
