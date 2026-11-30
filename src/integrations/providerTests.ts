@@ -1,6 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { DEFAULT_MODEL } from "./anthropic";
+import { Ga4Error, listAccessibleProperties, readServiceAccount } from "./ga4";
 
 /**
  * Read-only connection tests against each provider's real API. Nothing here sends a message, places a call,
@@ -21,17 +22,20 @@ export const PROVIDER_ENV: Record<string, { required: string[]; optional: string
   razorpay: { required: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"], optional: ["RAZORPAY_WEBHOOK_SECRET"] },
   voice: { required: ["ELEVENLABS_API_KEY", "ELEVENLABS_PHONE_NUMBER_ID"], optional: ["ELEVENLABS_WEBHOOK_SECRET"] },
   outbound_webhook: { required: ["OUTBOUND_WEBHOOK_SECRET"], optional: [] },
+  ga4: { required: ["GOOGLE_SERVICE_ACCOUNT_JSON"], optional: [] },
+  meta_leads: { required: ["META_ACCESS_TOKEN", "META_APP_SECRET", "META_LEADS_VERIFY_TOKEN"], optional: [] },
 };
 
 /** Values that must never appear in a stored or displayed result. */
 const SECRET_VARS = ["ANTHROPIC_API_KEY", "WHATSAPP_TOKEN", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "RESEND_API_KEY", "RESEND_WEBHOOK_SECRET",
   "META_ACCESS_TOKEN", "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
-  "ELEVENLABS_API_KEY", "ELEVENLABS_WEBHOOK_SECRET", "OUTBOUND_WEBHOOK_SECRET", "SESSION_SECRET", "CRON_SECRET", "HEALTH_TOKEN", "DATABASE_URL"];
+  "ELEVENLABS_API_KEY", "ELEVENLABS_WEBHOOK_SECRET", "OUTBOUND_WEBHOOK_SECRET", "GOOGLE_SERVICE_ACCOUNT_JSON", "META_LEADS_VERIFY_TOKEN", "SESSION_SECRET", "CRON_SECRET", "HEALTH_TOKEN", "DATABASE_URL"];
 
 export function redactSecrets(text: string, env: Env = process.env): string {
   let out = text;
   for (const n of SECRET_VARS) { const v = env[n]?.trim(); if (v && v.length >= 6) out = out.split(v).join("[redacted]"); }
   // Belt and braces: token-shaped strings from provider messages.
+  out = out.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted]");
   return out.replace(/\b(EAA[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{10,}|re_[A-Za-z0-9_]{16,}|ya29\.[A-Za-z0-9._-]{10,}|1\/\/[A-Za-z0-9._-]{20,})/g, "[redacted]").slice(0, 600);
 }
 
@@ -197,7 +201,30 @@ async function voice(env: Env, f: Fetch): Promise<TestResult> {
   return result(true, "ok", `API key valid · number ${str(pick(r.json, "phone_number")) ?? "?"} (${str(pick(r.json, "provider")) ?? "provider ?"}) found. No call placed.`, warnings);
 }
 
-const TESTS: Record<string, (env: Env, f: Fetch) => Promise<TestResult>> = { anthropic, whatsapp, email, meta_ads: metaAds, google_ads: googleAds, razorpay, voice };
+async function ga4(env: Env, f: Fetch): Promise<TestResult> {
+  const sa = readServiceAccount(env);
+  if (!sa) return result(false, "config", "GOOGLE_SERVICE_ACCOUNT_JSON is not a valid service-account key (paste the JSON key file, or its base64)");
+  try {
+    const props = await listAccessibleProperties(env, f);
+    if (props.length === 0) return result(false, "permission", `Service account ${sa.client_email} is valid but can read no GA4 property. In GA4 → Admin → Property access management, add it as Viewer.`);
+    return result(true, "ok", `Service account valid · ${props.length} GA4 propert${props.length === 1 ? "y" : "ies"} readable (e.g. ${props[0].name || props[0].id}, ID ${props[0].id})`, ["Enter each client's GA4 property ID in Clients → client → Settings"]);
+  } catch (e) {
+    if (e instanceof Ga4Error) return result(false, e.kind, e.message);
+    throw e;
+  }
+}
+
+async function metaLeads(env: Env, f: Fetch): Promise<TestResult> {
+  const base = env.META_GRAPH_BASE?.trim() || "https://graph.facebook.com/v26.0";
+  const r = await call(f, `${base}/me/permissions`, { headers: { authorization: `Bearer ${env.META_ACCESS_TOKEN!.trim()}` } });
+  if (r.status !== 200 || !("json" in r)) return r.status === 0 ? httpFailure("Meta", 0) : metaFailure("Meta", r);
+  const granted = new Set(((pick(r.json, "data") as { permission?: string; status?: string }[] | undefined) ?? []).filter((p) => p.status === "granted").map((p) => p.permission));
+  if (!granted.has("leads_retrieval")) return result(false, "permission", "Token is valid but lacks leads_retrieval. Regenerate the system-user token with leads_retrieval (and pages_manage_metadata, pages_show_list).");
+  const warnings = granted.has("pages_manage_metadata") ? [] : ["Without pages_manage_metadata the 'Subscribe Page' button can't connect Pages; subscribe them in the Meta app instead"];
+  return result(true, "ok", "Token can read leads (leads_retrieval granted); webhook signature and verify token configured. Map each client's Facebook Page ID.", warnings);
+}
+
+const TESTS: Record<string, (env: Env, f: Fetch) => Promise<TestResult>> = { meta_leads: metaLeads, anthropic, whatsapp, email, meta_ads: metaAds, google_ads: googleAds, razorpay, voice, ga4 };
 
 export const isTestable = (id: string) => id in TESTS;
 

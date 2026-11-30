@@ -72,8 +72,8 @@ async function Settings({ clientId, c, stages, isOwner, agencyId }: { clientId: 
     const [t] = await tx<{ lead_webhook_token: string }[]>`select lead_webhook_token from agency.clients where id = ${clientId} and agency_id = ${agencyId}`;
     const logins = await tx<{ id: string; full_name: string; email: string | null; active: boolean; client_role: string }[]>`
       select p.id, p.full_name, p.email, p.active, cu.client_role from agency.client_users cu join agency.profiles p on p.id = cu.user_id where cu.client_id = ${clientId} and cu.agency_id = ${agencyId}`;
-    const [ads] = await tx<{ meta_ad_account_id: string | null; google_ads_customer_id: string | null; portal_requires_subscription: boolean }[]>`
-      select meta_ad_account_id, google_ads_customer_id, portal_requires_subscription from agency.clients where id = ${clientId} and agency_id = ${agencyId}`;
+    const [ads] = await tx<{ meta_ad_account_id: string | null; google_ads_customer_id: string | null; meta_page_id: string | null; ga4_property_id: string | null; portal_requires_subscription: boolean }[]>`
+      select meta_ad_account_id, google_ads_customer_id, meta_page_id, ga4_property_id, portal_requires_subscription from agency.clients where id = ${clientId} and agency_id = ${agencyId}`;
     const syncs = await tx<{ provider: string; status: string; rows: number; error: string | null; started_at: Date }[]>`
       select provider, status, rows, error, started_at from agency.sync_runs where client_id = ${clientId} order by started_at desc limit 5`;
     return { token: t?.lead_webhook_token, logins, ads, syncs };

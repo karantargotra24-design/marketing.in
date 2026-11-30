@@ -13,7 +13,7 @@ where n.nspname = 'agency' and c.relkind = 'r';
 -- 32 | 32
 ```
 
-- **32 tables, 32 with RLS enabled.**
+- **33 tables, 33 with RLS enabled** (`meta_lead_events` added in migration `20261205000001`; select for staff of its own agency only, no client or anon access).
 - The Phase 2 report draft said "31"; that was a counting error in the prose, corrected before commit `a20ce34`.
 - `supabase/tests/rls_catalog.sql` now **fails automatically** if the table count changes without this audit being updated, or if any table:
   - lacks RLS,
@@ -65,6 +65,7 @@ where n.nspname = 'agency' and c.relkind = 'r';
 | 30 | sync_runs | ✅ | staff | staff (server writes) | client guard | none |
 | 31 | tasks | ✅ | staff | staff | client/lead/assignee guards | none |
 | 32 | voice_agents | ✅ | staff | staff | client guard | **F1** client could read call scripts → **fixed** |
+| 33 | meta_lead_events | ✅ | staff (own agency) | server only (webhook) | agency/client FKs | added 5 Dec (Meta Lead Ads idempotency; no lead content stored) |
 
 **Remediation:** migration `20261201000001_rls_hardening.sql` (policies only, no data changes).
 

@@ -4,6 +4,7 @@ import { loadReport } from "@/db/report";
 import { portalAllowed } from "@/db/portalAccess";
 import { isStaff, requireUser } from "@/services/auth";
 import { ReportView } from "@/ui/ReportView";
+import { loadTraffic } from "@/services/traffic";
 import { PrintButton } from "@/ui/PrintButton";
 import { EmptyState, Card } from "@/ui/kit";
 
@@ -20,7 +21,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   return (
     <div className="mx-auto max-w-5xl">
       <div className="no-print mb-5 flex justify-end gap-1 text-[13px]">{[7, 30, 90].map((n) => <a key={n} href={`?days=${n}`} className={`rounded-lg px-2.5 py-1.5 ${n === days ? "bg-ink text-surface" : "text-muted hover:bg-surface-2"}`}>{n}d</a>)}<span className="mx-2" /><PrintButton /></div>
-      <ReportView d={d} />
+      <ReportView d={d} traffic={await loadTraffic(clientId, days)} showTrafficErrors={false} />
     </div>
   );
 }

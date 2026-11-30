@@ -16,7 +16,9 @@ export type ReportData = {
   showRecommendations: boolean;
 };
 
-export function ReportView({ d }: { d: ReportData }) {
+export type TrafficView = { data: { sessions: number; users: number; newUsers: number; engagementRate: number; channels: { label: string; value: number }[] } } | { note: string } | null;
+
+export function ReportView({ d, traffic = null, showTrafficErrors = false }: { d: ReportData; traffic?: TrafficView; showTrafficErrors?: boolean }) {
   const { o } = d;
   const cpl = o.m.ad_leads ? o.m.spend / o.m.ad_leads : null;
   const roas = o.m.spend && o.m.revenue ? o.m.revenue / o.m.spend : null;
@@ -52,6 +54,21 @@ export function ReportView({ d }: { d: ReportData }) {
         <Stat label="Ad spend" value={formatINRCompact(o.m.spend)} sub={cpl ? `CPL ${formatINR(cpl)}` : undefined} />
         <Stat label="Return on ad spend" value={roas ? `${roas.toFixed(2)}x` : "—"} sub={o.m.revenue ? `${formatINRCompact(o.m.revenue)} revenue tracked` : "Revenue not tracked"} />
       </div>
+      {traffic && "data" in traffic && (
+        <Card>
+          <CardHeader title="Website traffic" description="Google Analytics 4" />
+          <div className="grid gap-4 px-5 py-4 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 lg:col-span-2">
+              <Stat label="Sessions" value={formatNum(traffic.data.sessions)} />
+              <Stat label="Users" value={formatNum(traffic.data.users)} />
+              <Stat label="New users" value={formatNum(traffic.data.newUsers)} />
+              <Stat label="Engagement rate" value={formatPct(traffic.data.engagementRate, 0)} />
+            </div>
+            <div><p className="mb-2 text-[12.5px] font-medium text-muted">Sessions by channel</p><BarList items={traffic.data.channels} /></div>
+          </div>
+        </Card>
+      )}
+      {traffic && "note" in traffic && showTrafficErrors && <Card className="p-4 text-[13px] text-warn">Website traffic unavailable: {traffic.note}</Card>}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2"><CardHeader title="Leads per day" /><div className="px-3 pb-3 pt-4"><TrendChart points={o.leadsDaily} label="Leads per day" height={200} /></div></Card>
         <Card><CardHeader title="Lead sources" /><div className="px-5 py-4"><BarList items={o.bySource.map((s) => ({ label: SOURCE_LABELS[s.source] ?? s.source, value: s.n }))} /></div></Card>

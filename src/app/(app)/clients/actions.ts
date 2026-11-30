@@ -98,6 +98,8 @@ export async function addClientLoginAction(_: ActionState, fd: FormData): Promis
 const adsSchema = z.object({
   meta_ad_account_id: z.string().trim().transform((v) => (v ? (v.startsWith("act_") ? v : `act_${v}`) : null)).refine((v) => !v || /^act_[0-9]{5,20}$/.test(v), "Meta ad account: act_ followed by digits"),
   google_ads_customer_id: z.string().trim().transform((v) => v.replace(/-/g, "") || null).refine((v) => !v || /^[0-9]{10}$/.test(v), "Google Ads customer ID: 10 digits (123-456-7890)"),
+  meta_page_id: z.string().trim().transform((v) => v || null).refine((v) => !v || /^[0-9]{5,25}$/.test(v), "Facebook Page ID: digits only (Page → About → Page transparency)"),
+  ga4_property_id: z.string().trim().transform((v) => v.replace(/^properties\//, "") || null).refine((v) => !v || /^[0-9]{6,12}$/.test(v), "GA4 property ID: 6–12 digits (GA4 → Admin → Property details)"),
   portal_requires_subscription: z.string().optional().transform((v) => v === "on"),
 });
 export async function saveAdAccountsAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -105,7 +107,12 @@ export async function saveAdAccountsAction(_: ActionState, fd: FormData): Promis
   const id = z.string().uuid().parse(fd.get("id"));
   const p = adsSchema.safeParse(Object.fromEntries(fd.entries()));
   if (!p.success) return fail(p.error.issues[0].message);
-  await asUser(u.userId, async (tx) => { await tx`update agency.clients set ${tx(p.data)} where id = ${id}`; await audit(tx, u, "client.integrations", "client", id, p.data); });
+  try {
+    await asUser(u.userId, async (tx) => { await tx`update agency.clients set ${tx(p.data)} where id = ${id}`; await audit(tx, u, "client.integrations", "client", id, p.data); });
+  } catch (e) {
+    if (e instanceof Error && /clients_meta_page_unique/.test(e.message)) return fail("That Facebook Page is already linked to another client");
+    throw e;
+  }
   revalidatePath(`/clients/${id}`);
   return ok("Saved");
 }
@@ -122,4 +129,18 @@ export async function syncAdsNowAction(_: ActionState, fd: FormData): Promise<Ac
   if (!r.length) return fail("Add a Meta ad account or Google Ads customer ID first");
   const msg = r.map((x) => `${x.provider}: ${x.status}${x.rows ? ` (${x.rows} rows)` : ""}${x.error ? ` – ${x.error}` : ""}`).join(" · ");
   return r.every((x) => x.status === "success") ? ok(msg) : fail(msg);
+}
+
+/** Connects the client's Facebook Page to the Meta Lead Ads webhook (Meta configuration only; no ads or leads change). */
+export async function subscribeMetaPageAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await requireAdmin();
+  const id = z.string().uuid().parse(fd.get("id"));
+  const { rateLimit } = await import("@/lib/rateLimit");
+  if (!rateLimit(`metasub:${id}`, 5, 10 * 60_000).ok) return fail("Tried recently, wait a few minutes");
+  const page = await asUser(u.userId, async (tx) => (await tx<{ meta_page_id: string | null }[]>`select meta_page_id from agency.clients where id = ${id}`)[0]?.meta_page_id);
+  if (!page) return fail("Save the Facebook Page ID first");
+  const { subscribePageToLeads } = await import("@/services/metaLeads");
+  const r = await subscribePageToLeads(page);
+  await asUser(u.userId, (tx) => audit(tx, u, "client.meta_page_subscribe", "client", id, { page, ok: r.ok }));
+  return r.ok ? ok(r.detail) : fail(r.detail);
 }
