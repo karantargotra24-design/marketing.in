@@ -33,6 +33,13 @@
 
 **If Node.js turns out not to be available on this order**, the minimum fit is the current **Business/Unlimited** web hosting tier, or a **Cloud Startup** plan if you want headroom. Check the exact ₹ price in hPanel before buying (third-party listings quote intro prices around ₹199–249/month, with higher renewal rates). **Don't buy anything until we've confirmed it's needed.**
 
+**Update, 30 Nov (live Hostinger API, read-only):**
+- **Node.js is confirmed on this order.** A Node 22 archive-deployed app already runs on it.
+- The hosting subscription is **non-renewing and expires on 13 Dec 2026**.
+- Hostinger databases are MySQL only, so the Growth OS stays on Supabase Postgres.
+
+See [HOSTINGER_ACCOUNT_AUDIT.md](HOSTINGER_ACCOUNT_AUDIT.md).
+
 ## 3. Environment variables (only those the code reads)
 
 - **Set in:** hPanel → Websites → os.scapemedia.in → Node.js → Environment variables.
