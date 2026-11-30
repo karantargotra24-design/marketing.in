@@ -106,14 +106,17 @@ const PRIVATE = ["/dashboard", "/clients", "/leads", "/tasks", "/ai", "/ai/agent
       const c = await browser.newContext(); const p = await c.newPage();
       await p.goto(`${BASE}/login`); await p.fill("input[name=email]", owner.email); await p.fill("input[name=password]", "definitely-wrong-1");
       await p.click("button[type=submit]"); await p.getByText("Wrong email or password").waitFor();
-      const ghost = `nobody.${RUN}@scapemedia.test`; let limited = false;
-      for (let i = 0; i < 10 && !limited; i++) {
-        await p.goto(`${BASE}/login`); await p.fill("input[name=email]", ghost); await p.fill("input[name=password]", `wrong-pass-${i}`);
-        await p.click("button[type=submit]"); await p.locator("form [role=alert]").waitFor();
-        limited = (await p.getByText("Too many attempts").count()) > 0;
-      }
-      expect(limited, "brute-force attempts must be rate-limited");
       await c.close();
+      // Brute force from "rotating addresses": every attempt sends a different spoofed X-Forwarded-For. Must still be limited.
+      const ghost = `nobody.${RUN}@scapemedia.test`; let limited = false, tries = 0;
+      for (let i = 0; i < 25 && !limited; i++, tries++) {
+        const ci = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": `198.51.100.${i + 1}` } }); const pi = await ci.newPage();
+        await pi.goto(`${BASE}/login`); await pi.fill("input[name=email]", ghost); await pi.fill("input[name=password]", `wrong-pass-${i}`);
+        await pi.click("button[type=submit]"); await pi.locator("form [role=alert]").waitFor();
+        limited = (await pi.getByText("Too many attempts").count()) > 0;
+        await ci.close();
+      }
+      expect(limited, `brute-force attempts with rotating X-Forwarded-For must be rate-limited (no limit after ${tries} tries)`);
     });
 
     await step("session cookie is HttpOnly, SameSite=Lax and replaced at sign-in (no fixation)", async () => {

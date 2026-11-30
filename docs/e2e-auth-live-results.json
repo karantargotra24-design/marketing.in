@@ -1,32 +1,32 @@
 {
-  "at": "2026-11-30T07:57:43.857Z",
+  "at": "2026-11-30T08:04:17.189Z",
   "base": "https://engaged-slateblue-quetzal-61.hostingersite.com",
-  "run": "z4fmt",
+  "run": "ze98y",
   "results": [
     {
       "name": "unauthenticated: every private route redirects to sign-in; private APIs return 401",
       "ok": true,
-      "ms": 17728
+      "ms": 18172
     },
     {
       "name": "sign-in page is branded, offers setup while no Super Admin exists, and has forgot-password",
       "ok": true,
-      "ms": 1671
+      "ms": 1819
     },
     {
       "name": "setup rejects a wrong key",
       "ok": true,
-      "ms": 2280
+      "ms": 2337
     },
     {
       "name": "first Super Admin is created with the setup key and lands on the dashboard",
       "ok": true,
-      "ms": 6501
+      "ms": 6454
     },
     {
       "name": "setup is locked after the first owner (page and server)",
       "ok": true,
-      "ms": 2139
+      "ms": 2047
     },
     {
       "name": "a second owner cannot be created even directly in the database",
@@ -36,34 +36,9 @@
     },
     {
       "name": "wrong password is rejected with a generic message; repeated attempts are rate-limited",
-      "ok": true,
-      "ms": 14788
-    },
-    {
-      "name": "session cookie is HttpOnly, SameSite=Lax and replaced at sign-in (no fixation)",
-      "ok": true,
-      "ms": 3912
-    },
-    {
-      "name": "Super Admin adds an Agency Admin; first sign-in forces a new password",
-      "ok": true,
-      "ms": 11266
-    },
-    {
-      "name": "Agency Admin: manages team and sees audit log, but not Super Admin areas",
-      "ok": true,
-      "ms": 9062
-    },
-    {
-      "name": "Agency Team Member: client work only, no team management or audit log",
-      "ok": true,
-      "ms": 7645
-    },
-    {
-      "name": "Super Admin creates a client with a Client Admin and a Client Team Member",
       "ok": false,
-      "ms": 33724,
-      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Add client login' })\u001b[22m\n"
+      "ms": 14927,
+      "error": "brute-force attempts must be rate-limited"
     }
   ]
 }

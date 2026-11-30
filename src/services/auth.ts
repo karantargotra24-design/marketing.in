@@ -24,9 +24,16 @@ export const roleLabel = (u: Pick<SessionUser, "role" | "clientRole">) =>
 export const isStaff = (u: SessionUser) => u.role === "owner" || u.role === "admin" || u.role === "member";
 export const isAdmin = (u: SessionUser) => u.role === "owner" || u.role === "admin";
 
+/**
+ * Client IP for rate limiting. The FIRST X-Forwarded-For entry is whatever the client sent (spoofable), so take the
+ * entry appended by our own proxy chain instead: the last one by default (TRUSTED_PROXY_HOPS=1, Hostinger's CDN).
+ */
 export async function clientIp() {
   const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim();
+  const hops = Math.max(1, Number(process.env.TRUSTED_PROXY_HOPS ?? 1) || 1);
+  const xff = (h.get("x-forwarded-for") ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+  if (xff.length) return xff[Math.max(0, xff.length - hops)];
+  return (h.get("x-real-ip") ?? "local").trim();
 }
 
 /** Checks email + password and starts a session. Same error for unknown email and wrong password. */
