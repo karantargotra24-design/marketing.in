@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import { DEFAULT_MODEL } from "./anthropic";
 
 /**
  * Read-only connection tests against each provider's real API. Nothing here sends a message, places a call,
@@ -81,11 +82,11 @@ const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 // ---------- providers ----------
 
 async function anthropic(env: Env, f: Fetch): Promise<TestResult> {
-  const r = await call(f, "https://api.anthropic.com/v1/models?limit=1", { headers: { "x-api-key": env.ANTHROPIC_API_KEY!.trim(), "anthropic-version": "2023-06-01" } });
-  if (r.status === 200 && "json" in r) {
-    const first = (pick(r.json, "data") as { id?: string }[] | undefined)?.[0]?.id;
-    return result(true, "ok", `API key valid. Example model: ${first ?? "n/a"}. No tokens billed.`);
-  }
+  // Model metadata lookup for the exact model the app uses: authenticates the key and proves the model is available. No tokens billed.
+  const model = DEFAULT_MODEL;
+  const r = await call(f, `https://api.anthropic.com/v1/models/${encodeURIComponent(model)}`, { headers: { "x-api-key": env.ANTHROPIC_API_KEY!.trim(), "anthropic-version": "2023-06-01" } });
+  if (r.status === 200 && "json" in r) return result(true, "ok", `API key valid · ${str(pick(r.json, "display_name")) ?? model} (${str(pick(r.json, "id")) ?? model}) available. No tokens billed.`);
+  if (r.status === 404) return result(false, "not_found", `API key valid, but model ${model} is not available to this key/organization.`);
   if (r.status === 529) return result(false, "provider", "Anthropic is overloaded right now. Try again in a few minutes.");
   return httpFailure("Anthropic", r.status, "json" in r ? str(pick(r.json, "error", "message")) : undefined);
 }

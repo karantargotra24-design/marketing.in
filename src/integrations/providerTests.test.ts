@@ -36,9 +36,10 @@ describe("connection tests: not configured", () => {
 describe("Anthropic", () => {
   const env = { ANTHROPIC_API_KEY: "sk-ant-test-1234567890abcdef" };
   it("valid key → connected (models list, read-only)", async () => {
-    const { f, calls } = fake({ "/v1/models": { status: 200, body: { data: [{ id: "claude-opus-5-5" }] } } });
+    const { f, calls } = fake({ "/v1/models/claude-opus-5-5": { status: 200, body: { id: "claude-opus-5-5", display_name: "Claude Opus 5.5" } } });
     const r = await runProviderTest("anthropic", env, f);
     expect(r).toMatchObject({ ok: true, kind: "ok" });
+    expect(r.detail).toContain("claude-opus-5-5");
     expect(calls[0].headers["x-api-key"]).toBe(env.ANTHROPIC_API_KEY);
     expect(calls[0].method ?? "GET").toBe("GET");
   });
@@ -48,6 +49,10 @@ describe("Anthropic", () => {
     expect(r).toMatchObject({ ok: false, kind: "auth" });
     expect(r.detail).not.toContain(env.ANTHROPIC_API_KEY);
     expect(r.detail).toContain("[redacted]");
+  });
+  it("model not available to the key → not_found (not Connected)", async () => {
+    const r = await runProviderTest("anthropic", env, fake({ "/v1/models/": { status: 404, body: { error: { message: "model not found" } } } }).f);
+    expect(r).toMatchObject({ ok: false, kind: "not_found" });
   });
   it("429 → rate limit, 529 → overloaded", async () => {
     expect((await runProviderTest("anthropic", env, fake({ "/v1/models": { status: 429 } }).f)).kind).toBe("rate_limit");
