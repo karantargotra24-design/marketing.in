@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/standalone-assets.mjs",
-    "build:webpack": "next build --webpack && node scripts/standalone-assets.mjs",
+    "build:webpack": "next build --webpack && node scripts/standalone-assets.mjs && node scripts/check-static-paths.mjs",
     "start": "node .next/standalone/server.js",
     "start:next": "next start",
     "lint": "eslint .",

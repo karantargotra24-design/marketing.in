@@ -8,6 +8,19 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["postgres"],
+  // Hostinger serves /_next/static from its own web server, which does not decode "%5B"/"%5D" in paths, so client
+  // chunks for dynamic routes (e.g. clients/[id]/page-*.js) return 404 there. Write those file names without brackets.
+  webpack(config, { isServer }) {
+    if (!isServer) {
+      const unbracket = (tpl: unknown) => (typeof tpl === "string" && tpl.includes("[name]")
+        ? (pathData: { chunk?: { name?: string | null; id?: string | number | null } }) =>
+            tpl.replace("[name]", String(pathData.chunk?.name ?? pathData.chunk?.id ?? "chunk").replace(/\[/g, "_").replace(/\]/g, "_"))
+        : tpl);
+      config.output.filename = unbracket(config.output.filename);
+      config.output.chunkFilename = unbracket(config.output.chunkFilename);
+    }
+    return config;
+  },
   async headers() {
     return [{
       source: "/(.*)",
