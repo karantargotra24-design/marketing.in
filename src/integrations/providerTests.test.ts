@@ -55,6 +55,12 @@ describe("Anthropic (official SDK, free calls only)", () => {
     const r = await runProviderTest("anthropic", env, fake({ "/v1/models/": { status: 404, body: { type: "error", error: { type: "not_found_error", message: "model not found" } } } }).f);
     expect(r).toMatchObject({ ok: false, kind: "not_found" });
   });
+  it("valid key but no credits → not Connected, with the exact fix", async () => {
+    const r = await runProviderTest("anthropic", env, fake({ "/v1/models/claude-opus-5-5": ok["/v1/models/claude-opus-5-5"],
+      "/v1/messages/count_tokens": { status: 400, body: { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits." } } } }).f);
+    expect(r).toMatchObject({ ok: false, kind: "config" });
+    expect(r.detail).toMatch(/no credits.*Billing/);
+  });
   it("429 → rate limit, 529 → overloaded, network → network", async () => {
     expect((await runProviderTest("anthropic", env, fake({ "/v1/models/": { status: 429, body: { type: "error", error: { type: "rate_limit_error", message: "slow down" } } } }).f)).kind).toBe("rate_limit");
     expect((await runProviderTest("anthropic", env, fake({ "/v1/models/": { status: 529, body: { type: "error", error: { type: "overloaded_error", message: "busy" } } } }).f)).kind).toBe("provider");

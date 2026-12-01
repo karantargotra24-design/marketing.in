@@ -43,11 +43,13 @@ export function redactSecrets(text: string, env: Env = process.env): string {
 const has = (env: Env, ...names: string[]) => names.every((n) => Boolean(env[n]?.trim()));
 
 /** Short HMAC of the credential values, so a later credential change marks the old test result stale. Not reversible. */
+/** Bump a provider's version when its connection test changes meaningfully: stored results then count as stale and are re-tested on the next tick. */
+const TEST_VERSION: Record<string, number> = { anthropic: 2 };
 export function credentialFingerprint(id: string, env: Env = process.env): string | null {
   const vars = PROVIDER_ENV[id];
   if (!vars) return null;
   const material = [...vars.required, ...vars.optional].map((n) => `${n}=${env[n]?.trim() ?? ""}`).join("\n");
-  return crypto.createHmac("sha256", env.SESSION_SECRET || "fingerprint").update(`${id}\n${material}`).digest("hex").slice(0, 16);
+  return crypto.createHmac("sha256", env.SESSION_SECRET || "fingerprint").update(`${id}\nv${TEST_VERSION[id] ?? 1}\n${material}`).digest("hex").slice(0, 16);
 }
 
 const result = (ok: boolean, kind: TestKind, detail: string, warnings: string[] = []): TestResult => ({ ok, kind, detail, warnings });
@@ -98,6 +100,8 @@ async function anthropic(env: Env, f: Fetch): Promise<TestResult> {
   } catch (e) {
     if (e instanceof Anthropic.NotFoundError) return result(false, "not_found", `API key valid, but model ${model} is not available to this key/organization.`);
     if (e instanceof Anthropic.APIError && e.status === 529) return result(false, "provider", "Anthropic is overloaded right now. Try again in a few minutes.");
+    if (e instanceof Anthropic.APIError && e.status === 400 && /credit balance/i.test(e.message))
+      return result(false, "config", `API key valid and ${model} available, but the Anthropic account has no credits, so AI replies and AI lead qualification will fail. Add credits in console.anthropic.com → Settings → Billing, then test again.`);
     if (e instanceof Anthropic.APIError && e.status) return httpFailure("Anthropic", e.status, str(pick(e.error, "error", "message")));
     return httpFailure("Anthropic", 0);
   }
