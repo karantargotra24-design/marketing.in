@@ -1,23 +1,9 @@
 "use client";
 import { ActionForm, Modal, SubmitButton } from "@/ui/forms";
 import { Field } from "@/ui/kit";
-import { createInvoiceAction, createPlanAction, createSubscriptionAction } from "./actions";
+import { createInvoiceAction, createSubscriptionAction } from "./actions";
 type Opt = { id: string; name: string };
 
-export function PlanModal() {
-  return (
-    <Modal trigger="New plan" triggerSize="sm" title="Retainer plan" description="Creates the plan in Razorpay when connected.">
-      {() => (
-        <ActionForm action={createPlanAction} resetOnSuccess className="grid gap-3">
-          <Field label="Name"><input name="name" required className="input" placeholder="Growth retainer – Meta + Google" /></Field>
-          <div className="grid grid-cols-2 gap-3"><Field label="Amount (₹, incl. GST)"><input name="amount" type="number" min={1} step="1" required className="input" /></Field>
-            <Field label="Billing period"><select name="period" className="input"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></Field></div>
-          <div className="flex justify-end"><SubmitButton>Save plan</SubmitButton></div>
-        </ActionForm>
-      )}
-    </Modal>
-  );
-}
 export function SubscriptionModal({ clients, plans }: { clients: Opt[]; plans: Opt[] }) {
   return (
     <Modal trigger="New subscription" triggerSize="sm" title="Subscribe a client" description="Razorpay emails/texts the client an authorisation link for recurring payments.">

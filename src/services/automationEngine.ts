@@ -1,5 +1,6 @@
 import "server-only";
 import { asSystem, type Tx } from "@/db/sql";
+import { featureBlock } from "@/services/entitlements";
 import { addActivity, rescoreLead, insertTask } from "@/db/crm";
 import { matches, pickRoundRobin, type Action, type Condition, type Facts, type Trigger } from "./automationRules";
 import { sendWebhook } from "@/integrations/channels";
@@ -58,6 +59,8 @@ export async function runAutomations(ev: AutomationEvent): Promise<{ ran: number
         const lead = ev.leadId ? await loadLead(tx, ev.agencyId, ev.leadId) : null;
         if (ev.leadId && !lead) { status = "skipped"; error = "Lead no longer exists"; return; }
         if (a.client_id && lead && lead.client_id !== a.client_id) { status = "skipped"; error = "Different client"; return; }
+        const planBlock = await featureBlock(tx, a.client_id ?? lead?.client_id, "automations");
+        if (planBlock) { status = "skipped"; error = planBlock; return; }
         if (lead && !matches(a.conditions, factsOf(lead, ev.callOutcome))) { status = "skipped"; error = "Conditions not met"; return; }
 
         for (const action of a.actions) {

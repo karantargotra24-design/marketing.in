@@ -1,6 +1,7 @@
 import "server-only";
 import { DISABLED_DETAIL, isProviderDisabled } from "@/integrations/state";
 import type { Tx } from "@/db/sql";
+import { featureBlock } from "@/services/entitlements";
 import { addActivity } from "@/db/crm";
 import { anthropicConfigured, chat, type ChatTurn } from "@/integrations/anthropic";
 import { formatINR } from "@/lib/format";
@@ -68,6 +69,8 @@ export async function qualifyLeadWithAi(tx: Tx, agencyId: string, leadId: string
   const [l] = await tx<{ client_id: string; name: string; source: string; city: string | null; interest: string | null; budget: number | null; score: number; stage: string | null }[]>`
     select l.client_id, l.name, l.source, l.city, l.interest, l.budget, l.score, s.label as stage
       from agency.leads l left join agency.pipeline_stages s on s.id = l.stage_id where l.id = ${leadId} and l.agency_id = ${agencyId}`;
+  const planBlock = l ? await featureBlock(tx, l.client_id, "ai") : null;
+  if (planBlock) return { ok: false, configured: true, error: planBlock };
   if (!l) return { ok: false, configured: true, error: "Lead not found" };
   const acts = await tx<{ type: string; body: string; created_at: Date }[]>`
     select type, body, created_at from agency.activities where lead_id = ${leadId} order by created_at desc limit 15`;

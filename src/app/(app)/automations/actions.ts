@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { asUser } from "@/db/sql";
+import { asSystem, asUser } from "@/db/sql";
+import { featureBlock, limitBlock } from "@/services/entitlements";
 import { audit } from "@/db/audit";
 import { requireStaff } from "@/services/auth";
 import { automationSchema, matches, type Condition, type Facts } from "@/services/automationRules";
@@ -17,6 +18,13 @@ export async function saveAutomationAction(_: ActionState, fd: FormData): Promis
   const p = automationSchema.safeParse(raw);
   if (!p.success) { const i = p.error.issues[0]; return fail(`${i.path.join(" → ") || "Form"}: ${i.message}`); }
   const v = p.data;
+  if (v.clientId) {
+    const blocked = await asSystem(async (sx) => {
+      const prev = id ? (await sx<{ client_id: string | null }[]>`select client_id from agency.automations where id = ${id}`)[0]?.client_id : undefined;
+      return (await featureBlock(sx, v.clientId, "automations")) ?? (id && prev === v.clientId ? null : await limitBlock(sx, v.clientId!, "automations"));
+    });
+    if (blocked) return fail(blocked);
+  }
   const newId = await asUser(u.userId, async (tx) => {
     const row = { name: v.name, description: v.description || null, client_id: v.clientId, trigger: v.trigger, conditions: tx.json(v.conditions as never), actions: tx.json(v.actions as never), enabled: v.enabled };
     if (id) { await tx`update agency.automations set ${tx(row)} where id = ${id}`; await audit(tx, u, "automation.update", "automation", id, { enabled: v.enabled }); return id; }

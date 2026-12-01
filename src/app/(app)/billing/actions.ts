@@ -4,7 +4,7 @@ import { z } from "zod";
 import { asUser } from "@/db/sql";
 import { audit } from "@/db/audit";
 import { requireOwner, requireStaff } from "@/services/auth";
-import { createPaymentLink, createRazorpayPlan, createRazorpaySubscription, razorpayConfigured } from "@/services/billing";
+import { createPaymentLink, createRazorpaySubscription, razorpayConfigured } from "@/services/billing";
 import { log } from "@/lib/log";
 import { isProviderDisabled } from "@/integrations/state";
 
@@ -14,25 +14,8 @@ import { fail, ok, type ActionState } from "@/lib/actionState";
 
 const rupees = z.coerce.number().min(1, "Amount must be at least ₹1").max(1e8).transform((r) => Math.round(r * 100));
 
-export async function createPlanAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireOwner();
-  const p = z.object({ name: z.string().trim().min(1).max(120), amount: rupees, period: z.enum(["monthly", "quarterly", "yearly"]) }).safeParse(Object.fromEntries(fd.entries()));
-  if (!p.success) return fail(p.error.issues[0].message);
-  let rzId: string | null = null;
-  if (await razorpayReady(u.agencyId)) {
-    try { rzId = await createRazorpayPlan({ name: p.data.name, amountPaise: p.data.amount, period: p.data.period }); }
-    catch (e) { await log.error("billing.plan", e, { agencyId: u.agencyId }); return fail(e instanceof Error ? e.message : "Razorpay error"); }
-  }
-  await asUser(u.userId, async (tx) => {
-    const [r] = await tx<{ id: string }[]>`insert into agency.billing_plans (agency_id, name, amount_paise, period, razorpay_plan_id) values (${u.agencyId}, ${p.data.name}, ${p.data.amount}, ${p.data.period}, ${rzId}) returning id`;
-    await audit(tx, u, "billing.plan.create", "billing_plan", r.id, { synced: Boolean(rzId) });
-  });
-  revalidatePath("/billing");
-  return ok(rzId ? "Plan created in Razorpay" : "Plan saved locally (not synced: Razorpay not connected)");
-}
-
 export async function createSubscriptionAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const u = await requireStaff();
+  const u = await requireOwner(); // subscriptions decide what a client can use: Super Admin only;
   const p = z.object({ clientId: z.string().uuid(), planId: z.string().uuid(), months: z.coerce.number().int().min(1).max(120) }).safeParse(Object.fromEntries(fd.entries()));
   if (!p.success) return fail("Choose a client, plan and duration");
   if (!(await razorpayReady(u.agencyId))) return fail("Subscriptions need Razorpay connected and switched on (Integrations)");

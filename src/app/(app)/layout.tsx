@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/ui/theme";
 import { NotificationsMenu, UserMenu } from "@/ui/TopbarMenus";
 import { signOut } from "../login/actions";
 import { markAllNotificationsRead } from "./shellActions";
+import { portalContext } from "@/services/entitlements";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
@@ -21,6 +22,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     return { notifs, openTasks: t.n };
   });
 
+  // Clients see only the modules their plan includes (the pages and actions enforce this again on the server).
+  const pf = staff ? null : (await portalContext(u))?.access.features;
   const groups: NavGroup[] = staff ? [
     { label: "Overview", items: [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }] },
     { label: "CRM", items: [
@@ -31,7 +34,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { label: "Operations", items: [{ href: "/automations", label: "Automations", icon: "automations" }, { href: "/reports", label: "Reports", icon: "reports" }] },
     { label: "Admin", items: [{ href: "/integrations", label: "Integrations", icon: "integrations" }, { href: "/billing", label: "Billing", icon: "billing" }, { href: "/settings", label: "Settings", icon: "settings" }] },
   ] : [
-    { label: "Your workspace", items: [{ href: "/portal", label: "Overview", icon: "portal" }, { href: "/portal/content", label: u.clientRole === "member" ? "Content" : "Content approvals", icon: "calendar" },
+    { label: "Your workspace", items: [{ href: "/portal", label: "Overview", icon: "portal" as const },
+      ...(pf?.leads ? [{ href: "/portal/leads", label: "Leads", icon: "leads" as const }] : []),
+      ...(pf?.content ? [{ href: "/portal/content", label: u.clientRole === "member" ? "Content" : "Content approvals", icon: "calendar" as const }] : []),
       ...(u.clientRole === "admin" ? [{ href: "/portal/billing", label: "Billing", icon: "billing" as const }] : [])] },
   ];
 

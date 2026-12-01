@@ -1,6 +1,7 @@
 import "server-only";
 import { asSystem } from "@/db/sql";
 import { hashPassword } from "@/lib/password";
+import { limitBlock } from "./entitlements";
 import type { ClientRole, Role, SessionUser } from "./auth";
 
 /**
@@ -23,6 +24,8 @@ export async function createLogin(actor: SessionUser, input: {
     if (input.role === "client") {
       const [c] = await tx`select 1 from agency.clients where id = ${input.clientId ?? null} and agency_id = ${actor.agencyId}`;
       if (!c) throw new Error("Client not found");
+      const blocked = await limitBlock(tx, input.clientId!, "portal_users"); // plan seat limit (0 while suspended)
+      if (blocked) throw new Error(blocked);
     }
     const [user] = await tx<{ id: string }[]>`select agency.create_login_user(${email}) as id`;
     await tx`insert into agency.credentials (user_id, password_hash) values (${user.id}, ${hashPassword(input.password)})`;

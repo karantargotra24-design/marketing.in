@@ -1,9 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { asUser } from "@/db/sql";
+import { asSystem, asUser } from "@/db/sql";
+import { featureBlock } from "@/services/entitlements";
 import { audit } from "@/db/audit";
-import { requireStaff, requireUser } from "@/services/auth";
+import { isStaff, requireStaff, requireUser } from "@/services/auth";
 import { canMovePost, POST_STATUSES, type PostStatus } from "@/services/contentFlow";
 import { fail, ok, type ActionState } from "@/lib/actionState";
 import { parseIstInput } from "@/lib/format";
@@ -58,6 +59,13 @@ export async function reviewPostAction(_: ActionState, fd: FormData): Promise<Ac
   const decision = z.enum(["approved", "changes_requested"]).parse(fd.get("decision"));
   const comment = String(fd.get("comment") ?? "").slice(0, 1000);
   if (decision === "changes_requested" && !comment.trim()) return fail("Tell the team what to change");
+  if (!isStaff(u)) { // clients: approvals must be in their plan (enforced here, not just hidden in the portal)
+    const blocked = await asSystem(async (tx) => {
+      const [p] = await tx<{ client_id: string }[]>`select client_id from agency.content_posts where id = ${id}`;
+      return p && u.clientIds.includes(p.client_id) ? featureBlock(tx, p.client_id, "content") : "This post is no longer waiting for review";
+    });
+    if (blocked) return fail(blocked);
+  }
   try { await asUser(u.userId, (tx) => tx`select agency.client_review_post(${id}, ${decision}, ${comment})`); }
   catch { return fail("This post is no longer waiting for review"); }
   revalidatePath("/portal/content"); revalidatePath("/content");

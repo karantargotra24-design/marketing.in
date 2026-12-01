@@ -143,7 +143,7 @@ async function firstLogin(page, email, temp, portal = "admin") {
       await page.getByRole("button", { name: "New plan" }).click();
       let d = page.locator("dialog[open]");
       await d.locator("input[name=name]").fill(`Growth retainer (test ${RUN})`); await d.locator("input[name=amount]").fill("25000");
-      await d.getByRole("button", { name: "Save plan" }).click(); await d.getByText("Plan saved locally").waitFor(); await d.getByRole("button", { name: "Close" }).click();
+      await d.getByRole("button", { name: "Create plan" }).click(); await d.getByText("Plan created (not in Razorpay yet").waitFor(); await d.getByRole("button", { name: "Close" }).click();
       await page.getByRole("button", { name: "New invoice" }).click();
       d = page.locator("dialog[open]");
       await d.locator("select[name=clientId]").selectOption({ label: lead.client });

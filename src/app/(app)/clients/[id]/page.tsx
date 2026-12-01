@@ -13,6 +13,7 @@ import { ConfirmSubmit, CopyButton } from "@/ui/forms";
 import { AdAccountsForm, ClientEditForm, ClientLoginModal, CustomFieldForm } from "../ClientForms";
 import { formatDateTime } from "@/lib/format";
 import { removeCustomFieldAction, rotateWebhookAction } from "../actions";
+import { PlanAccess } from "./PlanAccess";
 
 export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const u = await requireStaff();
@@ -33,9 +34,9 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
       <PageHeader back={{ href: "/clients", label: "Clients" }} title={c.name}
         description={[c.industry, c.city, `${PIPELINES[c.pipeline_template]?.label} pipeline`].filter(Boolean).join(" · ")}
         actions={<><LinkButton href={`/leads?client=${c.id}&view=board`}>Pipeline board</LinkButton><LinkButton href={`/reports/${c.id}`}>Client report</LinkButton><LinkButton href={`/leads?client=${c.id}&new=1`} variant="primary">Add lead</LinkButton></>} />
-      <Tabs active={tab} items={[{ key: "overview", label: "Overview", href: `/clients/${c.id}` }, { key: "settings", label: "Settings & integrations", href: `/clients/${c.id}?tab=settings` }]} />
+      <Tabs active={tab} items={[{ key: "overview", label: "Overview", href: `/clients/${c.id}` }, { key: "access", label: "Plan & access", href: `/clients/${c.id}?tab=access` }, { key: "settings", label: "Settings & integrations", href: `/clients/${c.id}?tab=settings` }]} />
 
-      {tab === "settings" ? <Settings clientId={c.id} c={c} stages={stages} isOwner={u.role === "owner" || u.role === "admin"} agencyId={u.agencyId} /> : (
+      {tab === "access" ? <PlanAccess clientId={c.id} isOwner={u.role === "owner"} /> : tab === "settings" ? <Settings clientId={c.id} c={c} stages={stages} isOwner={u.role === "owner" || u.role === "admin"} agencyId={u.agencyId} /> : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="New leads (30d)" value={o.k.leads_now} sub={`${o.k.leads_prev} in previous 30 days`} />

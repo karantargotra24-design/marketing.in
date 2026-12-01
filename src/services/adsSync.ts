@@ -1,6 +1,7 @@
 import "server-only";
 import { DISABLED_DETAIL, isProviderDisabled } from "@/integrations/state";
 import { asSystem, type Tx } from "@/db/sql";
+import { featureBlock } from "@/services/entitlements";
 import { hasEnv } from "@/lib/env";
 import { log } from "@/lib/log";
 import { GRAPH_BASE } from "./messaging";
@@ -83,6 +84,8 @@ export async function syncClientAds(clientId: string, days = 7): Promise<{ provi
   const [c] = await asSystem((tx) => tx<{ agency_id: string; meta_ad_account_id: string | null; google_ads_customer_id: string | null }[]>`
     select agency_id, meta_ad_account_id, google_ads_customer_id from agency.clients where id = ${clientId}`);
   if (!c) throw new Error("Client not found");
+  const planBlock = await asSystem((tx) => featureBlock(tx, clientId, "ads_sync"));
+  if (planBlock) return [{ provider: "plan", status: "skipped", rows: 0, error: planBlock }];
   const until = new Date(), since = new Date(Date.now() - (days - 1) * 864e5);
   const results: { provider: string; status: string; rows: number; error?: string }[] = [];
   for (const provider of ["meta", "google"] as const) {

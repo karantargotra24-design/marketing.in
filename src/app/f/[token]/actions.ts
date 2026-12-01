@@ -1,5 +1,6 @@
 "use server";
 import { asSystem } from "@/db/sql";
+import { featureBlock } from "@/services/entitlements";
 import type { CustomField } from "@/db/crm";
 import { clientIp } from "@/services/auth";
 import { captureInboundLead, matchCustomFields } from "@/services/leadCapture";
@@ -28,6 +29,7 @@ export async function submitLeadFormAction(_: ActionState, fd: FormData): Promis
     select f.id, f.name, f.fields, f.thank_you, f.source, f.ask_whatsapp_consent, f.ask_call_consent, c.id as client_id, c.agency_id, c.status as client_status, c.custom_fields
       from agency.lead_forms f join agency.clients c on c.id = f.client_id where f.token = ${token} and f.active`)[0]);
   if (!form || form.client_status === "archived") return fail("This form is not available");
+  if (await asSystem((tx) => featureBlock(tx, form.client_id, "lead_forms"))) return fail("This form is not available");
 
   const v = validateSubmission(form.fields, Object.fromEntries(fd.entries()));
   if (!v.ok) return fail(v.error);

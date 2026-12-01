@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { asUser } from "@/db/sql";
 import { loadReport } from "@/db/report";
-import { portalAllowed } from "@/db/portalAccess";
+import { portalContext } from "@/services/entitlements";
+import { AccessBanner, FeatureLocked } from "@/ui/access";
 import { isStaff, requireUser } from "@/services/auth";
 import { ReportView } from "@/ui/ReportView";
 import { loadTraffic } from "@/services/traffic";
@@ -15,17 +16,19 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   const u = await requireUser();
   if (isStaff(u)) redirect("/dashboard");
   const days = [7, 30, 90].includes(Number((await searchParams).days)) ? Number((await searchParams).days) : 30;
-  const clientId = u.clientIds[0];
-  const gate = clientId ? await asUser(u.userId, (tx) => portalAllowed(tx, clientId)) : true;
-  if (!gate) return <Card><EmptyState title="Your subscription needs attention" description="Reports are paused until your retainer subscription is active. Open Billing to complete payment, or contact your agency." action={<a href="/portal/billing" className="underline">Go to billing</a>} /></Card>;
-  const d = clientId ? await asUser(u.userId, (tx) => loadReport(tx, clientId, days, false)) : null;
-  if (!d) return <Card><EmptyState title="No workspace linked" description="Ask your agency to link this login to your business." /></Card>;
+  const ctx = await portalContext(u);
+  if (!ctx) return <Card><EmptyState title="No workspace linked" description="Ask your agency to link this login to your business." /></Card>;
+  const { clientId, access } = ctx;
+  const f = access.features;
+  if (!f.reports && !f.appointments) return <div className="mx-auto max-w-5xl"><AccessBanner access={access} /><FeatureLocked feature="reports" access={access} /></div>;
+  const d = f.reports ? await asUser(u.userId, (tx) => loadReport(tx, clientId, days, false)) : null;
   // Clients see only time, type, title and location (no internal notes or staff names). RLS limits rows to their own client.
-  const appts = await asUser(u.userId, (tx) => tx<{ id: string; title: string; kind: AppointmentKind; starts_at: Date; location: string | null }[]>`
+  const appts = !f.appointments ? [] : await asUser(u.userId, (tx) => tx<{ id: string; title: string; kind: AppointmentKind; starts_at: Date; location: string | null }[]>`
     select id, title, kind, starts_at, location from agency.appointments
      where client_id = ${clientId!} and status = 'scheduled' and starts_at >= now() and starts_at < now() + interval '30 days' order by starts_at limit 20`);
   return (
     <div className="mx-auto max-w-5xl">
+      <AccessBanner access={access} />
       <div className="no-print mb-5 flex justify-end gap-1 text-[13px]">{[7, 30, 90].map((n) => <a key={n} href={`?days=${n}`} className={`rounded-lg px-2.5 py-1.5 ${n === days ? "bg-ink text-surface" : "text-muted hover:bg-surface-2"}`}>{n}d</a>)}<span className="mx-2" /><PrintButton /></div>
       {appts.length > 0 && (
         <Card className="mb-4">
@@ -37,7 +40,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
             </li>))}</ul>
         </Card>
       )}
-      <ReportView d={d} traffic={await loadTraffic(clientId, days)} showTrafficErrors={false} />
+      {d ? <ReportView d={d} traffic={f.traffic ? await loadTraffic(clientId, days) : null} showTrafficErrors={false} /> : <FeatureLocked feature="reports" access={access} />}
     </div>
   );
 }

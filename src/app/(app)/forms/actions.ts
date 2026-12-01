@@ -2,7 +2,8 @@
 import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { asUser } from "@/db/sql";
+import { asSystem, asUser } from "@/db/sql";
+import { featureBlock, limitBlock } from "@/services/entitlements";
 import { audit } from "@/db/audit";
 import { requireAdmin, requireStaff } from "@/services/auth";
 import { parseFields } from "@/lib/leadForms";
@@ -37,6 +38,8 @@ export async function saveLeadFormAction(_: ActionState, fd: FormData): Promise<
   const r = await asUser(u.userId, async (tx) => {
     const [c] = await tx`select 1 from agency.clients where id = ${d.clientId}`;
     if (!c) return { error: "Client not found" };
+    const blocked = await asSystem(async (sx) => (await featureBlock(sx, d.clientId, "lead_forms")) ?? (d.id ? null : await limitBlock(sx, d.clientId, "lead_forms")));
+    if (blocked) return { error: blocked };
     if (d.id) {
       const [x] = await tx<{ id: string }[]>`update agency.lead_forms set ${tx(row)}, fields = ${tx.json(f.fields as never)} where id = ${d.id} returning id`;
       if (!x) return { error: "Form not found" };

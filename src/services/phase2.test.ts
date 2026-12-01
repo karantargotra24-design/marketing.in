@@ -27,7 +27,6 @@ describe("ads mapping", () => {
 
 import { whatsappPolicy } from "./messaging";
 import { callPolicy, withinCallingHours } from "./voice";
-import { subscriptionAllowsPortal } from "./billing";
 
 describe("WhatsApp policy", () => {
   const base = { phone: "9876543210", whatsapp_opt_in: true, whatsapp_opted_out_at: null, last_inbound_whatsapp_at: null };
@@ -51,12 +50,5 @@ describe("voice policy", () => {
     expect(callPolicy({ phone: "9876543210", call_consent: false }, ready, noonIst)).toMatch(/consent/);
     expect(callPolicy({ phone: "9876543210", call_consent: true }, { ...ready, status: "draft" }, noonIst)).toMatch(/approved/);
     expect(withinCallingHours(new Date("2026-11-30T16:30:00Z"))).toBe(false); // 22:00 IST
-  });
-});
-describe("billing access", () => {
-  it("only gates the portal when required", () => {
-    expect(subscriptionAllowsPortal(false, [])).toBe(true);
-    expect(subscriptionAllowsPortal(true, ["halted"])).toBe(false);
-    expect(subscriptionAllowsPortal(true, ["cancelled", "active"])).toBe(true);
   });
 });

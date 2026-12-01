@@ -68,5 +68,9 @@ export async function processRazorpayEvent(eventId: string, e: RzEvent): Promise
   });
 }
 
-/** Portal access rule: if a client is set to require a subscription, it must be active/authenticated. */
-export const subscriptionAllowsPortal = (required: boolean, statuses: string[]) => !required || statuses.some((s) => s === "active" || s === "authenticated");
+
+/** Cancels at the end of the paid cycle (the client keeps access until then). Razorpay then sends subscription.cancelled. */
+export async function cancelRazorpaySubscription(razorpaySubscriptionId: string) {
+  if (!/^sub_[A-Za-z0-9]+$/.test(razorpaySubscriptionId)) throw new Error("Invalid Razorpay subscription id");
+  return rp<{ id: string; status: string }>(`/subscriptions/${razorpaySubscriptionId}/cancel`, { cancel_at_cycle_end: 1 });
+}

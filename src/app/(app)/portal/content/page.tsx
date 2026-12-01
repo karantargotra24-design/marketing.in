@@ -5,11 +5,15 @@ import { POST_LABELS, type PostStatus } from "@/services/contentFlow";
 import { formatDateTime } from "@/lib/format";
 import { Badge, Card, EmptyState, PageHeader } from "@/ui/kit";
 import { ReviewForm } from "../../content/ContentForms";
+import { portalContext } from "@/services/entitlements";
+import { FeatureLocked } from "@/ui/access";
 
 export const metadata = { title: "Content approvals" };
 export default async function PortalContent() {
   const u = await requireUser();
   if (isStaff(u)) redirect("/content");
+  const ctx = await portalContext(u);
+  if (ctx && !ctx.access.features.content) return <><PageHeader title="Content approvals" /><FeatureLocked feature="content" access={ctx.access} /></>;
   const posts = await asUser(u.userId, (tx) => tx<{ id: string; platform: string; format: string; title: string; caption: string | null; scheduled_for: Date | null; status: PostStatus; review_comment: string | null }[]>`
     select id, platform, format, title, caption, scheduled_for, status, review_comment from agency.content_posts
      where status in ('in_review','changes_requested','approved','published') order by (status = 'in_review') desc, scheduled_for nulls last limit 100`);
