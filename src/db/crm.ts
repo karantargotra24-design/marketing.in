@@ -97,8 +97,9 @@ export async function listLeads(tx: Tx, f: LeadFilter = {}) {
   if (f.grade === "hot") where.push(`l.score >= 70`);
   if (f.grade === "warm") where.push(`l.score >= 40 and l.score < 70`);
   if (f.grade === "cold") where.push(`l.score < 40`);
+  if (f.due === "overdue" || f.due === "today") where.push(`s.kind = 'open'`);
   if (f.due === "overdue") where.push(`l.next_follow_up_at < now()`);
-  if (f.due === "today") where.push(`l.next_follow_up_at < date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata' + interval '1 day'`);
+  if (f.due === "today") where.push(`l.next_follow_up_at < ((date_trunc('day', now() at time zone 'Asia/Kolkata') + interval '1 day') at time zone 'Asia/Kolkata')`);
   if (f.q) { const q = p(`%${f.q.replace(/[%_]/g, "")}%`); where.push(`(l.name ilike ${q} or l.phone ilike ${q} or l.email ilike ${q} or l.interest ilike ${q})`); }
   const sql = `${LEAD_SELECT} ${where.length ? "where " + where.join(" and ") : ""} order by l.created_at desc limit ${Math.min(f.limit ?? 300, 2000)}`;
   return tx.unsafe<Lead[]>(sql, args as never[]);

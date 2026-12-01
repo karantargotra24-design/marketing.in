@@ -113,7 +113,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <dt className="text-muted">Phone</dt><dd>{lead.phone ? <a href={`tel:${lead.phone}`} className="hover:underline">{lead.phone}</a> : "—"}</dd>
               <dt className="text-muted">Budget</dt><dd className="num">{formatINR(lead.budget)}</dd>
               <dt className="text-muted">Last contact</dt><dd>{relativeTime(lead.last_contacted_at)}</dd>
-              <dt className="text-muted">Follow-up</dt><dd className={lead.next_follow_up_at && new Date(lead.next_follow_up_at) < new Date() ? "text-bad" : ""}>{lead.next_follow_up_at ? formatDateTime(lead.next_follow_up_at) : "—"}</dd>
+              <dt className="text-muted">Follow-up</dt><dd className={lead.stage_kind === "open" && lead.next_follow_up_at && new Date(lead.next_follow_up_at) < new Date() ? "text-bad" : ""}>{lead.next_follow_up_at ? formatDateTime(lead.next_follow_up_at) : "—"}</dd>
               <dt className="text-muted">Tags</dt><dd className="flex flex-wrap gap-1">{lead.tags.length ? lead.tags.map((t) => <Badge key={t}>{t}</Badge>) : "—"}</dd>
             </dl>
           </Card>

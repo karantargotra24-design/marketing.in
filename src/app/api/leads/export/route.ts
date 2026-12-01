@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const id = (k: string) => { const v = sp.get(k); return v && /^[0-9a-f-]{36}$/.test(v) ? v : undefined; };
   const leads = await asUser(u.userId, async (tx) => {
     const rows = await listLeads(tx, { clientId: id("client"), stageId: id("stage"), ownerId: sp.get("owner") === "none" ? "none" : id("owner"),
-      source: sp.get("source") ?? undefined, grade: sp.get("grade") ?? undefined, q: sp.get("q")?.slice(0, 80), limit: 2000 });
+      source: sp.get("source") ?? undefined, grade: sp.get("grade") ?? undefined, q: sp.get("q")?.slice(0, 80), due: sp.get("due") ?? undefined, limit: 2000 });
     await audit(tx, u, "lead.export", "lead", null, { rows: rows.length });
     return rows;
   });

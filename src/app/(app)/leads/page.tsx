@@ -26,7 +26,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   });
   const view = sp.view === "board" ? "board" : "table";
   const qs = (patch: Partial<SP>) => { const p = new URLSearchParams(Object.entries({ ...sp, ...patch, new: undefined }).filter(([, v]) => v) as [string, string][]); return `/leads?${p}`; };
-  const exportQs = new URLSearchParams(Object.entries({ client: d.clientId, stage: sp.stage, owner: sp.owner, source: sp.source, grade: sp.grade, q: sp.q }).filter(([, v]) => v) as [string, string][]);
+  const exportQs = new URLSearchParams(Object.entries({ client: d.clientId, stage: sp.stage, owner: sp.owner, source: sp.source, grade: sp.grade, q: sp.q, due: sp.due }).filter(([, v]) => v) as [string, string][]);
   const clientOpts = d.clients.map((c) => ({ id: c.id, name: c.name }));
   const staffOpts = d.staff.filter((s) => s.active).map((s) => ({ id: s.id, name: s.full_name || s.email || "Team member" }));
 
@@ -74,7 +74,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                     <td className="hidden text-muted lg:table-cell">{SOURCE_LABELS[l.source] ?? l.source}</td>
                     <td className="hidden whitespace-nowrap md:table-cell">{l.owner_name ? <span className="flex items-center gap-2"><Avatar name={l.owner_name} size={22} />{l.owner_name}</span> : <span className="text-faint">Unassigned</span>}</td>
                     <td className="num hidden text-right xl:table-cell">{formatINRCompact(l.value ?? l.budget)}</td>
-                    <td className={`hidden whitespace-nowrap lg:table-cell ${l.next_follow_up_at && new Date(l.next_follow_up_at) < new Date() ? "text-bad" : "text-muted"}`}>{l.next_follow_up_at ? relativeTime(l.next_follow_up_at) : "—"}</td>
+                    <td className={`hidden whitespace-nowrap lg:table-cell ${l.stage_kind === "open" && l.next_follow_up_at && new Date(l.next_follow_up_at) < new Date() ? "text-bad" : "text-muted"}`}>{l.next_follow_up_at ? relativeTime(l.next_follow_up_at) : "—"}</td>
                     <td className="hidden whitespace-nowrap text-right text-[12px] text-muted 2xl:table-cell">{relativeTime(l.created_at)}</td>
                   </tr>))}
                 </tbody>
