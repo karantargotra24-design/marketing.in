@@ -1,6 +1,6 @@
 # Master project status: ScapeMedia Growth OS
 
-**Updated:** 1 Dec 2026 · **Staging:** https://engaged-slateblue-quetzal-61.hostingersite.com · **Deployed:** `ad9c87f` · **Production target:** https://os.scapemedia.in (not deployed; approval needed)
+**Updated:** 1 Dec 2026 (evening) · **Staging:** https://engaged-slateblue-quetzal-61.hostingersite.com · **Deployed:** `c65feb7` · **Production target:** https://os.scapemedia.in (not deployed; approval needed)
 
 **Overall status: staging feature-complete, including calendar/appointments and lead forms (added 1 Dec). Waiting on Anthropic credits, provider credentials and your production decisions.**
 
@@ -36,6 +36,7 @@
 | Content calendar + approvals | ✅ Working | Live |
 | AI Center | ⚠️ Built; **blocked by Anthropic credits** | Key + model verified; Messages API refuses until credits are added |
 | **Calendar + appointments (new, 1 Dec)** | ✅ Working | Live: IST booking, lead page card, portal "Upcoming" (notes hidden) |
+| **Subscription & entitlement engine (new, 1 Dec)** | ✅ Working | Plans, per-client modules/limits, overrides, trials, grace, suspension, MRR. Enforced server-side. Live verified (docs/SUBSCRIPTION_ENGINE_REPORT.md) |
 | **Lead form builder + hosted form pages (new, 1 Dec)** | ✅ Working | Live: create form, mobile submit → lead, bot-speed block, input kept on error |
 | Team, permissions (5 roles), client portal, audit logs | ✅ Working | Live |
 | Integration Center | ✅ Working | Live |
@@ -49,7 +50,7 @@
 |---|---|
 | Authentication | ✅ ADMIN/CLIENT portals, sessions, forced password change, rate limits (live) |
 | Security | ✅ Critical/High/Medium open: 0 (SECURITY_AUDIT.md, SECURITY_REAUDIT.md) |
-| RLS | ✅ 35/35 tables, 6/6 SQL suites (local); catalog guard passes on staging after migration 10 |
+| RLS | ✅ 36/36 tables, 6/6 SQL suites (local); catalog guard passes on staging after migration 11 |
 | Scheduler | ✅ Every 15 minutes; changed credentials verified on the next tick; daily full re-check; no duplicate runs |
 | Backups | ✅ In-app backup + verified restore (now covers every table, fixed 1 Dec). ⚠️ No automatic database backups on the free plan |
 | Hosting | ⚠️ **Hostinger plan non-renewing; expires 13 Dec 2026** |
@@ -59,7 +60,7 @@
 | # | Item | Type |
 |---|---|---|
 | 1 | **Anthropic credits** (AI Center won't reply without them) | Purchase 🔒 |
-| 1b | Razorpay **test** keys + webhook secret | Credentials (next provider) |
+| 1b | Razorpay **test** keys + webhook secret: the variable was entered with the key itself as its *name*. Delete it, regenerate the test key, add `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Credentials (next provider) |
 | 2 | Renew Hostinger hosting before 13 Dec | Purchase 🔒 |
 | 3 | Production database choice (Supabase Pro recommended) | Decision / purchase 🔒 |
 | 4 | Create `os.scapemedia.in` website + DNS record | Approval 🔒 |
