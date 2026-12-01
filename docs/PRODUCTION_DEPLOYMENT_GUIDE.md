@@ -1,6 +1,19 @@
 # Production deployment guide: os.scapemedia.in
 
-**Status (1 Dec 2026): prepared, not deployed.**
+**Status (1 Dec 2026): LIVE on https://os.scapemedia.in** (approved by the owner).
+
+| Item | State |
+|---|---|
+| Hostinger site | `os.scapemedia.in` on the existing plan (order 1010345655); DNS auto-created by Hostinger (ALIAS → CDN); HTTPS + HSTS live. `crm.scapemedia.in` untouched (200) |
+| Database | Supabase `growth-os-production` (`gixmqneepjzazkeghecz`, ap-south-1, free plan), pooler cluster **aws-0**. 11 migrations, 36 tables; schema fingerprint identical to staging (columns, constraints, policies, functions, triggers, indexes, table and column grants) |
+| App login | `growthos_app` (BYPASSRLS, conn limit 20), password set from a locally computed SCRAM verifier |
+| Env (7) | DATABASE_URL, APP_URL, SESSION_SECRET, CRON_SECRET, HEALTH_TOKEN, OUTBOUND_WEBHOOK_SECRET, SETUP_TOKEN: all new, none shared with staging |
+| Scheduler | Hostinger cron `*/15` → `/api/cron` |
+| Health | `ok: true`, db up, 11 migrations, cron fresh, 0 errors |
+| Data | Empty: no staging or client data copied |
+| Next | Owner creates the Super Admin at `/setup` (setup locks permanently afterwards); add provider keys one by one; upgrade DB to Pro before paying clients; renew Hostinger before 13 Dec |
+
+*(Original preparation notes below.)*
 - Every step that changes DNS, creates paid resources, promotes a database or touches the main domain is marked **🔒 APPROVAL**.
 - Nothing marked that way has been done.
 - Staging stays as it is: https://engaged-slateblue-quetzal-61.hostingersite.com

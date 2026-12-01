@@ -1,6 +1,6 @@
 # Master project status: ScapeMedia Growth OS
 
-**Updated:** 1 Dec 2026 (evening) · **Staging:** https://engaged-slateblue-quetzal-61.hostingersite.com · **Deployed:** `c65feb7` · **Production target:** https://os.scapemedia.in (not deployed; approval needed)
+**Updated:** 1 Dec 2026 (evening) · **Staging:** https://engaged-slateblue-quetzal-61.hostingersite.com · **Deployed:** `c65feb7` · **Production:** https://os.scapemedia.in (**live since 1 Dec 2026**, deployed `3f987a9`; awaiting first Super Admin setup)
 
 **Overall status: staging feature-complete, including calendar/appointments and lead forms (added 1 Dec). Waiting on Anthropic credits, provider credentials and your production decisions.**
 
@@ -62,8 +62,8 @@
 | 1 | **Anthropic credits** (AI Center won't reply without them) | Purchase 🔒 |
 | 1b | Razorpay **test** keys + webhook secret: the variable was entered with the key itself as its *name*. Delete it, regenerate the test key, add `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Credentials (next provider) |
 | 2 | Renew Hostinger hosting before 13 Dec | Purchase 🔒 |
-| 3 | Production database choice (Supabase Pro recommended) | Decision / purchase 🔒 |
-| 4 | Create `os.scapemedia.in` website + DNS record | Approval 🔒 |
+| 3 | ~~Production database~~: `growth-os-production` (Supabase free, Mumbai) created 1 Dec. Upgrade to Pro (~₹2,100/mo, daily backups) before paying clients | Purchase 🔒 (later) |
+| 4 | ~~Create `os.scapemedia.in` website + DNS record~~ | ✅ Done 1 Dec (approved) |
 | 5 | Resend domain DNS records | Approval 🔒 |
 | 6 | Meta app / system user, Google Cloud project, Google Ads developer token | Your dashboards (no signed-in browser here) |
 | 7 | After credits: one paid AI generation test (a few paise) to verify the AI Center end to end | Approval |
