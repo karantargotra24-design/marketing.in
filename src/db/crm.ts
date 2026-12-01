@@ -72,7 +72,7 @@ export async function listStages(tx: Tx, clientId?: string) {
 
 // ---------- team ----------
 export async function listStaff(tx: Tx) {
-  return tx<Staff[]>`select id, full_name, email, role, active from agency.profiles where role in ('owner','member') order by full_name`;
+  return tx<Staff[]>`select id, full_name, email, role, active from agency.profiles where role in ('owner','admin','member') order by full_name`;
 }
 
 // ---------- leads ----------

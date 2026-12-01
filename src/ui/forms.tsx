@@ -1,15 +1,41 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useActionState, useContext, useEffect, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { useFormStatus } from "react-dom";
 import { Loader2, X } from "lucide-react";
 import type { ActionState } from "@/lib/actionState";
 import { btn, cx } from "./kit";
 
+const PendingCtx = createContext<boolean | null>(null);
+/** True while the enclosing form's action runs (KeepForm context, else React's form status). */
+export function useFormPending() {
+  const ctx = useContext(PendingCtx);
+  const { pending } = useFormStatus();
+  return ctx ?? pending;
+}
+
+/**
+ * A form that runs its action in a transition instead of React's built-in form action, so a rejected submission keeps what the
+ * person typed (React 19 resets uncontrolled fields after every form action, which wiped inputs on validation errors).
+ * Reset on success is opt-in (ActionForm resetOnSuccess).
+ */
+export function KeepForm({ action, children, className, formRef }: { action: (fd: FormData) => void; children: ReactNode; className?: string; formRef?: RefObject<HTMLFormElement | null> }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <PendingCtx.Provider value={pending}>
+      <form ref={formRef} className={className} onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter ?? undefined);
+        startTransition(() => action(fd));
+      }}>{children}</form>
+    </PendingCtx.Provider>
+  );
+}
+
 export function SubmitButton({ children, variant = "primary", size = "md", pendingText, className, disabled }: {
   children: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md"; pendingText?: string; className?: string; disabled?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const pending = useFormPending();
   return (
     <button type="submit" disabled={pending || disabled} className={cx(btn(variant, size), className)}>
       {pending && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
@@ -29,11 +55,11 @@ export function ActionForm({ action, children, className, resetOnSuccess = false
     if (state?.ok) { if (resetOnSuccess) ref.current?.reset(); onSuccess?.(); }
   }, [state, resetOnSuccess, onSuccess]);
   return (
-    <form ref={ref} action={run} className={className}>
+    <KeepForm formRef={ref} action={run} className={className}>
       {children}
       {state?.error && <p role="alert" className="mt-3 rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">{state.error}</p>}
       {state?.ok && state.message && <p role="status" className="mt-3 rounded-lg bg-good-soft px-3 py-2 text-[13px] text-good">{state.message}</p>}
-    </form>
+    </KeepForm>
   );
 }
 

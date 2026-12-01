@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/setup", "/forgot-password", "/reset-password", "/api/webhooks", "/api/cron", "/api/health", "/api/unsubscribe", "/_next", "/favicon"];
+const PUBLIC = ["/f/", "/login", "/setup", "/forgot-password", "/reset-password", "/api/webhooks", "/api/cron", "/api/health", "/api/unsubscribe", "/_next", "/favicon"];
 
 /** Per-request nonce CSP: only scripts Next.js renders with this nonce (and what they load) can run. */
-function csp(nonce: string) {
+function csp(nonce: string, frameable = false) {
   const dev = process.env.NODE_ENV === "development";
   return [
-    "default-src 'self'", "base-uri 'self'", "frame-ancestors 'none'", "form-action 'self'", "object-src 'none'",
+    "default-src 'self'", "base-uri 'self'", frameable ? "frame-ancestors 'self' https:" : "frame-ancestors 'none'", "form-action 'self'", "object-src 'none'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'", // inline style attributes (chart widths); no user-controlled CSS
     "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self'",
@@ -26,7 +26,8 @@ export function proxy(request: NextRequest) {
   }
   if (path.startsWith("/api/")) return NextResponse.next();
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const policy = csp(nonce);
+  // Public lead forms (/f/…) may be embedded on clients' HTTPS websites; they carry no signed-in state. Everything else: never framed.
+  const policy = csp(nonce, path.startsWith("/f/"));
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);

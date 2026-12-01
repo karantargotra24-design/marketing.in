@@ -24,10 +24,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const groups: NavGroup[] = staff ? [
     { label: "Overview", items: [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }] },
     { label: "CRM", items: [
-      { href: "/clients", label: "Clients", icon: "clients" }, { href: "/leads", label: "Leads", icon: "leads" }, { href: "/conversations", label: "Conversations", icon: "conversations" },
+      { href: "/clients", label: "Clients", icon: "clients" }, { href: "/leads", label: "Leads", icon: "leads" }, { href: "/conversations", label: "Conversations", icon: "conversations" }, { href: "/calendar", label: "Calendar", icon: "appointments" },
       { href: "/tasks", label: "Tasks", icon: "tasks", badge: openTasks } ] },
     { label: "Intelligence", items: [{ href: "/ai", label: "AI Center", icon: "ai" }, { href: "/voice", label: "Voice & calls", icon: "voice" }] },
-    { label: "Marketing", items: [{ href: "/marketing", label: "Campaigns", icon: "campaigns" }, { href: "/content", label: "Content calendar", icon: "calendar" }] },
+    { label: "Marketing", items: [{ href: "/marketing", label: "Campaigns", icon: "campaigns" }, { href: "/content", label: "Content calendar", icon: "calendar" }, { href: "/forms", label: "Lead forms", icon: "forms" }] },
     { label: "Operations", items: [{ href: "/automations", label: "Automations", icon: "automations" }, { href: "/reports", label: "Reports", icon: "reports" }] },
     { label: "Admin", items: [{ href: "/integrations", label: "Integrations", icon: "integrations" }, { href: "/billing", label: "Billing", icon: "billing" }, { href: "/settings", label: "Settings", icon: "settings" }] },
   ] : [

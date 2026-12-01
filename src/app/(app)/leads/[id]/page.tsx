@@ -13,6 +13,8 @@ import { Engage, type Msg } from "./Engage";
 import { emailConfigured, whatsappConfigured } from "@/services/messaging";
 import { voiceConfigured } from "@/services/voice";
 import { nowMs } from "@/lib/clock";
+import { AppointmentModal } from "../../calendar/AppointmentForms";
+import { APPOINTMENT_KINDS, APPOINTMENT_STATUS, type AppointmentKind, type AppointmentStatus } from "@/lib/appointments";
 
 type Consent = { whatsapp_opt_in: boolean; whatsapp_opt_in_source: string | null; whatsapp_opted_out_at: string | null; last_inbound_whatsapp_at: string | null; email_opted_out_at: string | null; call_consent: boolean };
 
@@ -27,7 +29,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       calls: await listCalls(tx, { leadId: id }), tasks: await listTasks(tx, { leadId: id }), staff: await listStaff(tx),
       consent: (await tx<Consent[]>`select whatsapp_opt_in, whatsapp_opt_in_source, whatsapp_opted_out_at::text, last_inbound_whatsapp_at::text, email_opted_out_at::text, call_consent from agency.leads where id = ${id}`)[0],
       messages: await tx<Msg[]>`select id, channel, direction, kind, template, body, status, error, created_at::text from agency.messages where lead_id = ${id} order by created_at desc limit 50`,
-      agents: await tx<{ id: string; name: string; status: string }[]>`select id, name, status from agency.voice_agents where client_id = ${lead.client_id} order by name` };
+      agents: await tx<{ id: string; name: string; status: string }[]>`select id, name, status from agency.voice_agents where client_id = ${lead.client_id} order by name`,
+      appts: await tx<{ id: string; title: string; kind: AppointmentKind; status: AppointmentStatus; starts_at: Date }[]>`
+        select id, title, kind, status, starts_at from agency.appointments where lead_id = ${id} order by starts_at desc limit 20` };
   });
   if (!d) notFound();
   const { lead, client, stages, acts, calls, tasks } = d;
@@ -83,6 +87,17 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <CardHeader title="Engage" description="WhatsApp, email and AI calls with consent checks" />
             <Engage leadId={lead.id} consent={d.consent} messages={d.messages} waReady={whatsappConfigured()} emailReady={emailConfigured()} voiceReady={voiceConfigured()} agents={d.agents} hasEmail={Boolean(lead.email)}
               windowOpen={Boolean(d.consent.last_inbound_whatsapp_at && nowMs() - new Date(d.consent.last_inbound_whatsapp_at).getTime() < 24 * 3600e3)} />
+          </Card>
+          <Card>
+            <CardHeader title="Appointments" actions={<AppointmentModal staff={staff} me={u.userId} leadId={lead.id} leadName={lead.name} trigger="Book appointment" triggerVariant="secondary"
+              defaultKind={/test.?drive|car|auto/i.test(`${client?.industry ?? ""} ${client?.pipeline_template ?? ""}`) ? "test_drive" : /real|estate|property/i.test(`${client?.industry ?? ""} ${client?.pipeline_template ?? ""}`) ? "site_visit" : "meeting"} />} />
+            {d.appts.length === 0 ? <p className="px-5 py-4 text-[13px] text-faint">Nothing booked yet.</p> : (
+              <ul className="divide-y divide-line text-[13px]">{d.appts.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-2 px-5 py-2.5">
+                  <span className="min-w-0"><span className="block truncate font-medium">{a.title}</span><span className="text-[12px] text-muted">{APPOINTMENT_KINDS[a.kind]} · {formatDateTime(a.starts_at)}</span></span>
+                  <Badge tone={a.status === "scheduled" ? "info" : a.status === "completed" ? "good" : a.status === "no_show" ? "warn" : "neutral"}>{APPOINTMENT_STATUS[a.status]}</Badge>
+                </li>))}</ul>
+            )}
           </Card>
           <Card>
             <CardHeader title="Lead score" actions={<ScoreBadge score={lead.score} />} />

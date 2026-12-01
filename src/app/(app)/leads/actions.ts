@@ -15,6 +15,7 @@ import { fail, ok, type ActionState } from "@/lib/actionState";
 import { rateLimit } from "@/lib/rateLimit";
 import { sendEmail as sendEmailSvc, sendWhatsApp as sendWhatsAppSvc } from "@/services/messaging";
 import { startAiCall } from "@/services/voice";
+import { parseIstInput } from "@/lib/format";
 
 const uuid = z.string().uuid();
 
@@ -45,7 +46,7 @@ export async function updateLeadAction(_: ActionState, fd: FormData): Promise<Ac
     await asUser(u.userId, async (tx) => {
       await updateLead(tx, id, { name: p.data.name, phone: p.data.phone, email: p.data.email, city: p.data.city, source: p.data.source, interest: p.data.interest,
         budget: p.data.budget, value: p.data.value, owner_id: p.data.ownerId, tags: p.data.tags, custom: customFrom(fd),
-        next_follow_up_at: nf ? new Date(nf) : null });
+        next_follow_up_at: parseIstInput(nf) });
       await rescoreLead(tx, id);
       await audit(tx, u, "lead.update", "lead", id);
     });

@@ -6,8 +6,9 @@ import { ActionForm, Modal, SubmitButton } from "@/ui/forms";
 import { Field, SOURCE_LABELS, cx } from "@/ui/kit";
 import type { CustomField, Lead } from "@/db/crm";
 import { addNoteAction, addTaskAction, aiQualifyAction, logCallAction, updateLeadAction } from "../actions";
+import { istInputValue } from "@/lib/format";
 
-const toLocal = (d: Date | string | null) => (d ? new Date(new Date(d).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
+const toLocal = istInputValue; // pre-fill in IST regardless of the browser/server time zone
 
 export function LeadEditForm({ lead, staff, fields }: { lead: Lead; staff: { id: string; name: string }[]; fields: CustomField[] }) {
   return (

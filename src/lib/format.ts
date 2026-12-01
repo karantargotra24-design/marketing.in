@@ -39,3 +39,21 @@ export function relativeTime(d: Date | string | null | undefined, now = Date.now
 export function isoDay(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 }
+
+/**
+ * `<input type="datetime-local">` values carry no time zone. The business runs on IST, so form values are read as IST on the
+ * server (whatever the server's own time zone is) and pre-filled as IST in the browser.
+ */
+export function parseIstInput(v: string | null | undefined): Date | null {
+  const s = (v ?? "").trim();
+  if (!s) return null;
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2})?$/.exec(s);
+  const d = m ? new Date(`${m[1]}T${m[2]}${m[3] ?? ":00"}+05:30`) : new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+export function istInputValue(d: Date | string | null | undefined): string {
+  if (!d) return "";
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(d)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}

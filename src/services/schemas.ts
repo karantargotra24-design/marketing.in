@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseIstInput } from "@/lib/format";
 
 const opt = (max: number) => z.string().trim().max(max).transform((v) => (v === "" ? null : v)).nullable().optional().transform((v) => v ?? null);
 const money = z.union([z.literal(""), z.coerce.number().min(0).max(1e11)]).optional().transform((v) => (v === "" || v == null ? null : v));
@@ -27,7 +28,7 @@ export const leadSchema = z.object({
 
 export const taskSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(200),
-  dueAt: z.string().optional().transform((v) => (v ? new Date(v) : null)).refine((d) => !d || !Number.isNaN(d.getTime()), "Invalid date"),
+  dueAt: z.string().optional().refine((v) => !v || parseIstInput(v) !== null, "Invalid date").transform((v) => parseIstInput(v)),
   assigneeId: z.string().uuid().or(z.literal("")).optional().transform((v) => v || null),
   priority: z.enum(["low", "normal", "high"]).default("normal"),
   leadId: z.string().uuid().or(z.literal("")).optional().transform((v) => v || null),

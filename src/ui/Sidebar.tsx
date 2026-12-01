@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, Bot, CreditCard, Briefcase, CalendarDays, CheckSquare, FileBarChart, LayoutDashboard, Menu, Megaphone, MessagesSquare, Phone, Plug, Settings, Users, Workflow, X } from "lucide-react";
+import { BarChart3, Bot, CreditCard, Briefcase, CalendarCheck, CalendarDays, ClipboardList, CheckSquare, FileBarChart, LayoutDashboard, Menu, Megaphone, MessagesSquare, Phone, Plug, Settings, Users, Workflow, X } from "lucide-react";
 import { cx } from "./kit";
 
 const ICONS = { dashboard: LayoutDashboard, clients: Briefcase, leads: Users, tasks: CheckSquare, ai: Bot, voice: Phone, campaigns: Megaphone,
-  calendar: CalendarDays, conversations: MessagesSquare, automations: Workflow, reports: FileBarChart, integrations: Plug, settings: Settings, portal: BarChart3, billing: CreditCard } as const;
+  calendar: CalendarDays, appointments: CalendarCheck, forms: ClipboardList, conversations: MessagesSquare, automations: Workflow, reports: FileBarChart, integrations: Plug, settings: Settings, portal: BarChart3, billing: CreditCard } as const;
 export type NavGroup = { label: string; items: { href: string; label: string; icon: keyof typeof ICONS; badge?: number }[] };
 
 export function Sidebar({ groups, agencyName }: { groups: NavGroup[]; agencyName: string }) {

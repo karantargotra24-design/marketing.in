@@ -4,7 +4,7 @@ do $$
 declare r record; n int; bad text := '';
 begin
   select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'agency' and c.relkind = 'r';
-  assert n = 33, 'expected 33 agency tables (update this test and docs/RLS_AUDIT.md when adding one), found '||n;
+  assert n = 35, 'expected 35 agency tables (update this test and docs/RLS_AUDIT.md when adding one), found '||n;
   for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'agency' and c.relkind = 'r' and not c.relrowsecurity loop
     bad := bad || ' no-RLS:' || r.relname; end loop;
   for r in select distinct table_name, grantee from information_schema.role_table_grants where table_schema = 'agency' and grantee in ('anon','PUBLIC') loop

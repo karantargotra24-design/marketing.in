@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import Anthropic from "@anthropic-ai/sdk";
 import { DEFAULT_MODEL } from "./anthropic";
 import { Ga4Error, listAccessibleProperties, readServiceAccount } from "./ga4";
 
@@ -86,13 +87,20 @@ const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 // ---------- providers ----------
 
 async function anthropic(env: Env, f: Fetch): Promise<TestResult> {
-  // Model metadata lookup for the exact model the app uses: authenticates the key and proves the model is available. No tokens billed.
+  // Official SDK, no retries (the caller reports failures). Two free calls: model metadata for the exact model the app uses,
+  // then a token count on the Messages endpoint the AI Center calls. Nothing is generated or billed.
   const model = DEFAULT_MODEL;
-  const r = await call(f, `https://api.anthropic.com/v1/models/${encodeURIComponent(model)}`, { headers: { "x-api-key": env.ANTHROPIC_API_KEY!.trim(), "anthropic-version": "2023-06-01" } });
-  if (r.status === 200 && "json" in r) return result(true, "ok", `API key valid · ${str(pick(r.json, "display_name")) ?? model} (${str(pick(r.json, "id")) ?? model}) available. No tokens billed.`);
-  if (r.status === 404) return result(false, "not_found", `API key valid, but model ${model} is not available to this key/organization.`);
-  if (r.status === 529) return result(false, "provider", "Anthropic is overloaded right now. Try again in a few minutes.");
-  return httpFailure("Anthropic", r.status, "json" in r ? str(pick(r.json, "error", "message")) : undefined);
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!.trim(), fetch: f, maxRetries: 0, timeout: 10_000 });
+  try {
+    const info = await client.models.retrieve(model);
+    const count = await client.messages.countTokens({ model, messages: [{ role: "user", content: "Connection check" }] });
+    return result(true, "ok", `API key valid · ${info.display_name ?? model} (${info.id}) available to the AI Center · Messages API reachable (token count ${count.input_tokens}). No tokens billed.`);
+  } catch (e) {
+    if (e instanceof Anthropic.NotFoundError) return result(false, "not_found", `API key valid, but model ${model} is not available to this key/organization.`);
+    if (e instanceof Anthropic.APIError && e.status === 529) return result(false, "provider", "Anthropic is overloaded right now. Try again in a few minutes.");
+    if (e instanceof Anthropic.APIError && e.status) return httpFailure("Anthropic", e.status, str(pick(e.error, "error", "message")));
+    return httpFailure("Anthropic", 0);
+  }
 }
 
 const META_RATE = new Set([4, 17, 32, 613, 80000, 80001, 80002, 80003, 80004, 80005, 80006, 80008, 80009, 80014]);

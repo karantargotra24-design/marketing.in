@@ -3,10 +3,11 @@ import { Plus } from "lucide-react";
 import { ActionForm, Modal, SubmitButton } from "@/ui/forms";
 import { Field } from "@/ui/kit";
 import { reviewPostAction, savePostAction } from "./actions";
+import { istInputValue } from "@/lib/format";
 
 export type Post = { id: string; client_id: string; client_name: string; platform: string; format: string; title: string; caption: string | null; scheduled_for: Date | null; status: string; review_comment: string | null };
 const PLATFORMS = [["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["youtube", "YouTube"], ["google_business", "Google Business"], ["x", "X"], ["whatsapp", "WhatsApp status/channel"]];
-const toLocal = (d: Date | string | null) => (d ? new Date(new Date(d).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
+const toLocal = istInputValue; // pre-fill in IST regardless of the browser/server time zone
 
 export function PostModal({ clients, post, defaultClient, defaultDate }: { clients: { id: string; name: string }[]; post?: Post; defaultClient?: string; defaultDate?: string }) {
   return (

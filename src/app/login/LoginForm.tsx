@@ -1,12 +1,12 @@
 "use client";
 import { useActionState } from "react";
 import { signInAdmin, signInClient } from "./actions";
-import { SubmitButton } from "@/ui/forms";
+import { KeepForm, SubmitButton } from "@/ui/forms";
 
 export function LoginForm({ portal, next, disabled }: { portal: "admin" | "client"; next?: string; disabled?: boolean }) {
   const [state, action] = useActionState(portal === "admin" ? signInAdmin : signInClient, null);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <KeepForm action={action} className="flex flex-col gap-4">
       <input type="hidden" name="next" value={next ?? ""} />
       <label className="flex flex-col gap-1.5 text-[13px] font-medium">Email
         <input name="email" type="email" required autoComplete="email" className="input" />
@@ -16,6 +16,6 @@ export function LoginForm({ portal, next, disabled }: { portal: "admin" | "clien
       </label>
       {state?.error && <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">{state.error}</p>}
       <SubmitButton disabled={disabled} pendingText="Signing in…" className="mt-1 h-11 w-full">Sign in</SubmitButton>
-    </form>
+    </KeepForm>
   );
 }

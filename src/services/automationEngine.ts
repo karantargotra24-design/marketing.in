@@ -96,7 +96,7 @@ async function executeAction(tx: Tx, ev: AutomationEvent, lead: LeadFacts | null
         const staff = await tx<{ id: string; name: string; assigned_today: number }[]>`
           select p.id, p.full_name as name,
             (select count(*) from agency.leads x where x.owner_id = p.id and x.created_at > now() - interval '1 day')::int as assigned_today
-            from agency.profiles p where p.agency_id = ${ev.agencyId} and p.role in ('owner','member') and p.active`;
+            from agency.profiles p where p.agency_id = ${ev.agencyId} and p.role in ('owner','admin','member') and p.active`;
         userId = pickRoundRobin(staff.map((s) => ({ id: s.id, name: s.name, assignedToday: s.assigned_today })));
       }
       if (!userId) return { status: "failed", detail: "No team member available" };
@@ -143,7 +143,7 @@ async function executeAction(tx: Tx, ev: AutomationEvent, lead: LeadFacts | null
     case "notify": {
       const targets = action.to === "owner_of_lead"
         ? (lead?.owner_id ? [lead.owner_id] : [])
-        : (await tx<{ id: string }[]>`select id from agency.profiles where agency_id = ${ev.agencyId} and active and role = any(${action.to === "agency_owner" ? ["owner"] : ["owner", "member"]})`).map((r) => r.id);
+        : (await tx<{ id: string }[]>`select id from agency.profiles where agency_id = ${ev.agencyId} and active and role = any(${action.to === "agency_owner" ? ["owner"] : ["owner", "admin", "member"]})`).map((r) => r.id);
       if (!targets.length) return { status: "skipped", detail: "Nobody to notify (lead has no owner?)" };
       for (const uid of targets)
         await tx`insert into agency.notifications (agency_id, user_id, title, body, link)

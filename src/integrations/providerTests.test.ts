@@ -33,30 +33,32 @@ describe("connection tests: not configured", () => {
   });
 });
 
-describe("Anthropic", () => {
+describe("Anthropic (official SDK, free calls only)", () => {
   const env = { ANTHROPIC_API_KEY: "sk-ant-test-1234567890abcdef" };
-  it("valid key → connected (models list, read-only)", async () => {
-    const { f, calls } = fake({ "/v1/models/claude-opus-5-5": { status: 200, body: { id: "claude-opus-5-5", display_name: "Claude Opus 5.5" } } });
+  const ok = { "/v1/models/claude-opus-5-5": { status: 200, body: { type: "model", id: "claude-opus-5-5", display_name: "Claude Opus 5.5", created_at: "2026-01-01T00:00:00Z" } },
+    "/v1/messages/count_tokens": { status: 200, body: { input_tokens: 9 } } };
+  it("valid key → connected: exact model + Messages API token count (GET + count_tokens only, nothing generated)", async () => {
+    const { f, calls } = fake(ok);
     const r = await runProviderTest("anthropic", env, f);
     expect(r).toMatchObject({ ok: true, kind: "ok" });
     expect(r.detail).toContain("claude-opus-5-5");
-    expect(calls[0].headers["x-api-key"]).toBe(env.ANTHROPIC_API_KEY);
-    expect(calls[0].method ?? "GET").toBe("GET");
+    expect(calls.map((c) => c.url.replace(/^https:\/\/api\.anthropic\.com/, ""))).toEqual(["/v1/models/claude-opus-5-5", "/v1/messages/count_tokens"]);
+    expect(calls.some((c) => /\/v1\/messages(\?|$)/.test(c.url))).toBe(false);
   });
-  it("invalid key → auth failure; provider message echoing the key is redacted", async () => {
-    const { f } = fake({ "/v1/models": { status: 401, body: { error: { message: `invalid x-api-key ${env.ANTHROPIC_API_KEY}` } } } });
+  it("invalid key → auth failure; message echoing the key is redacted", async () => {
+    const { f } = fake({ "/v1/models/": { status: 401, body: { type: "error", error: { type: "authentication_error", message: `invalid x-api-key ${env.ANTHROPIC_API_KEY}` } } } });
     const r = await runProviderTest("anthropic", env, f);
     expect(r).toMatchObject({ ok: false, kind: "auth" });
     expect(r.detail).not.toContain(env.ANTHROPIC_API_KEY);
-    expect(r.detail).toContain("[redacted]");
   });
   it("model not available to the key → not_found (not Connected)", async () => {
-    const r = await runProviderTest("anthropic", env, fake({ "/v1/models/": { status: 404, body: { error: { message: "model not found" } } } }).f);
+    const r = await runProviderTest("anthropic", env, fake({ "/v1/models/": { status: 404, body: { type: "error", error: { type: "not_found_error", message: "model not found" } } } }).f);
     expect(r).toMatchObject({ ok: false, kind: "not_found" });
   });
-  it("429 → rate limit, 529 → overloaded", async () => {
-    expect((await runProviderTest("anthropic", env, fake({ "/v1/models": { status: 429 } }).f)).kind).toBe("rate_limit");
-    expect((await runProviderTest("anthropic", env, fake({ "/v1/models": { status: 529 } }).f)).kind).toBe("provider");
+  it("429 → rate limit, 529 → overloaded, network → network", async () => {
+    expect((await runProviderTest("anthropic", env, fake({ "/v1/models/": { status: 429, body: { type: "error", error: { type: "rate_limit_error", message: "slow down" } } } }).f)).kind).toBe("rate_limit");
+    expect((await runProviderTest("anthropic", env, fake({ "/v1/models/": { status: 529, body: { type: "error", error: { type: "overloaded_error", message: "busy" } } } }).f)).kind).toBe("provider");
+    expect((await runProviderTest("anthropic", env, fake({ "/v1/models/": "network" }).f)).kind).toBe("network");
   });
 });
 

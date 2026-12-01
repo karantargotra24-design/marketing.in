@@ -6,6 +6,7 @@ import { audit } from "@/db/audit";
 import { requireStaff, requireUser } from "@/services/auth";
 import { canMovePost, POST_STATUSES, type PostStatus } from "@/services/contentFlow";
 import { fail, ok, type ActionState } from "@/lib/actionState";
+import { parseIstInput } from "@/lib/format";
 
 const schema = z.object({
   id: z.string().uuid().or(z.literal("")).optional().transform((v) => v || null),
@@ -13,7 +14,7 @@ const schema = z.object({
   platform: z.enum(["instagram", "facebook", "linkedin", "youtube", "google_business", "x", "whatsapp"]),
   format: z.enum(["post", "reel", "carousel", "story", "video", "article"]),
   title: z.string().trim().min(1, "Title is required").max(200), caption: z.string().max(5000),
-  scheduled_for: z.string().optional().transform((v) => (v ? new Date(v) : null)),
+  scheduled_for: z.string().optional().transform((v) => parseIstInput(v)),
 });
 
 export async function savePostAction(_: ActionState, fd: FormData): Promise<ActionState> {

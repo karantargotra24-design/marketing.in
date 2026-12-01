@@ -1,9 +1,8 @@
 
 import { asSystem } from "@/db/sql";
-import { addActivity, findExistingLead, insertLead, type CustomField } from "@/db/crm";
-import { leadSchema } from "@/services/schemas";
+import { type CustomField } from "@/db/crm";
 import { normaliseSource, toNumber } from "@/services/csv";
-import { runAutomations } from "@/services/automationEngine";
+import { captureInboundLead, matchCustomFields } from "@/services/leadCapture";
 import { rateLimit } from "@/lib/rateLimit";
 
 /**
@@ -29,40 +28,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   if (!client || client.status === "archived") return Response.json({ error: "Not found" }, { status: 404 });
 
   const s = (k: string) => (body[k] == null ? "" : String(body[k]).slice(0, 500));
-  const p = leadSchema.safeParse({
-    clientId: client.id, name: s("name") || s("full_name") || `${s("first_name")} ${s("last_name")}`.trim(),
+  const yes = (k: string) => ["true", "1", "yes", "on"].includes(s(k).toLowerCase());
+  const r = await captureInboundLead(client, {
+    name: s("name") || s("full_name") || `${s("first_name")} ${s("last_name")}`.trim(),
     phone: s("phone") || s("phone_number") || s("mobile"), email: s("email"), city: s("city"),
     source: normaliseSource(s("source") || "website"), interest: s("interest") || s("product") || s("model"),
     budget: s("budget") ? String(toNumber(s("budget"))) : "",
-  });
-  if (!p.success) return Response.json({ error: p.error.issues[0].message, field: p.error.issues[0].path.join(".") }, { status: 422 });
-  const custom: Record<string, string> = {};
-  const lower = Object.fromEntries(Object.entries(body).map(([k, v]) => [k.toLowerCase().trim(), v]));
-  for (const f of client.custom_fields) {
-    const v = body[f.key] ?? lower[f.label.toLowerCase()]; // match by field key or by its label
-    if (v != null && String(v).trim()) custom[f.key] = String(v).slice(0, 300);
-  }
-
-  const dup = await asSystem(async (tx) => {
-    const d = await findExistingLead(tx, client.id, p.data.phone, p.data.email);
-    if (d) await addActivity(tx, { agencyId: client.agency_id, clientId: client.id, leadId: d.id, type: "system", actorType: "system",
-      body: `Repeat enquiry via webhook (source: ${p.data.source}${p.data.interest ? `, interest: ${p.data.interest}` : ""})` });
-    return d;
-  });
-  if (dup) return Response.json({ ok: true, id: dup.id, duplicate: true }, { status: 200 }); // no new lead, no automations re-fired
-  const id = await asSystem(async (tx) => {
-    const id = await insertLead(tx, client.agency_id, { ...p.data, ownerId: null, stageKey: null, custom });
+    custom: matchCustomFields(client.custom_fields, body),
     // Consent captured by the form itself (e.g. an unticked-by-default checkbox). Stored with its source for audit.
-    const yes = (k: string) => ["true", "1", "yes", "on"].includes(s(k).toLowerCase());
-    if (yes("whatsapp_consent") || yes("call_consent"))
-      await tx`update agency.leads set whatsapp_opt_in = ${yes("whatsapp_consent")}, call_consent = ${yes("call_consent")},
-               whatsapp_opt_in_source = ${yes("whatsapp_consent") ? `Lead form consent checkbox (${s("form_name") || "webhook"}, ${new Date().toISOString().slice(0, 10)})` : null}
-               where id = ${id}`;
-    await addActivity(tx, { agencyId: client.agency_id, clientId: client.id, leadId: id, type: "system", body: `Lead received via webhook${s("utm_campaign") ? ` (campaign: ${s("utm_campaign")})` : ""}`, actorType: "system" });
-    return id;
+    whatsappConsent: yes("whatsapp_consent"), callConsent: yes("call_consent"), consentSource: `Lead form consent checkbox (${s("form_name") || "webhook"})`,
+    activity: `Lead received via webhook${s("utm_campaign") ? ` (campaign: ${s("utm_campaign")})` : ""}`,
+    repeatActivity: `Repeat enquiry via webhook (source: ${normaliseSource(s("source") || "website")}${s("interest") ? `, interest: ${s("interest")}` : ""})`,
   });
-  await runAutomations({ agencyId: client.agency_id, trigger: "lead.created", leadId: id });
-  return Response.json({ ok: true, id }, { status: 201 });
+  if (!r.ok) return Response.json({ error: r.error, field: r.field }, { status: 422 });
+  if (r.duplicate) return Response.json({ ok: true, id: r.id, duplicate: true }, { status: 200 }); // no new lead, no automations re-fired
+  return Response.json({ ok: true, id: r.id }, { status: 201 });
 }
 
 export const GET = () => Response.json({ error: "Use POST" }, { status: 405 });
