@@ -10,11 +10,6 @@ import { asSystem } from "@/db/sql";
 export const BACKUP_FORMAT = "scapemedia-growth-os-backup";
 export const BACKUP_VERSION = 1;
 
-/** Every agency-scoped table (has agency_id). Order doesn't matter here: the restore script sorts by foreign keys. */
-const AGENCY_TABLES = ["activities", "ad_insights", "ai_agents", "ai_conversations", "ai_messages", "audit_logs", "automation_runs", "automations",
-  "billing_events", "billing_plans", "calls", "campaign_metrics", "campaigns", "client_subscriptions", "client_users", "clients", "content_posts",
-  "error_events", "integrations", "invoices", "leads", "messages", "meta_lead_events", "notifications", "pipeline_stages", "profiles", "sync_runs",
-  "tasks", "voice_agents"] as const;
 
 export type Backup = {
   format: typeof BACKUP_FORMAT; version: number; created_at: string; agency_id: string; migrations: string[];
@@ -27,7 +22,12 @@ export async function exportAgency(agencyId: string): Promise<Backup> {
     const tables: Record<string, Record<string, unknown>[]> = {};
     const rows = async (name: string, q: Promise<{ r: Record<string, unknown> }[]>) => { tables[name] = (await q).map((x) => x.r); };
     await rows("agencies", tx`select to_jsonb(t) as r from agency.agencies t where id = ${agencyId}`);
-    for (const t of AGENCY_TABLES) await rows(t, tx.unsafe(`select to_jsonb(t) as r from agency.${t} t where agency_id = $1`, [agencyId]) as never);
+    // Every agency-scoped table (has agency_id), read from the catalog so a table added by a later migration is never left out.
+    // Order doesn't matter here: the restore script sorts by foreign keys.
+    const scoped = await tx<{ t: string }[]>`select c.table_name as t from information_schema.columns c
+      join information_schema.tables b on b.table_schema = c.table_schema and b.table_name = c.table_name and b.table_type = 'BASE TABLE'
+      where c.table_schema = 'agency' and c.column_name = 'agency_id' order by 1`;
+    for (const { t } of scoped) await rows(t, tx.unsafe(`select to_jsonb(t) as r from agency."${t.replace(/"/g, '""')}" t where agency_id = $1`, [agencyId]) as never);
     await rows("auth_users", tx`select jsonb_build_object('id', u.id, 'email', u.email) as r from auth.users u join agency.profiles p on p.id = u.id where p.agency_id = ${agencyId}`);
     await rows("credentials", tx`select to_jsonb(c) as r from agency.credentials c join agency.profiles p on p.id = c.user_id where p.agency_id = ${agencyId}`);
     const migrations = (await tx<{ name: string }[]>`select name from public.scapeos_migrations order by name`).map((m) => m.name);
