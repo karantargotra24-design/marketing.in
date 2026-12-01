@@ -40,7 +40,8 @@
 | **Variables** | `ANTHROPIC_API_KEY` |
 | **Where** | console.anthropic.com → Settings → API keys → Create key (e.g. "growth-os-staging") |
 | **Permissions** | A standard API key. Set a monthly spend limit under Settings → Limits |
-| **Live test** | `GET /v1/models?limit=1`: lists models, no tokens billed |
+| **Billing** | The account needs prepaid credits (console.anthropic.com → Settings → Billing). Without them every AI reply fails, even with a valid key |
+| **Live test** | Official SDK: `models.retrieve("claude-opus-5-5")` + `messages.countTokens` (free). Checks the key, model access and that the account can call the Messages API. No tokens billed |
 | **Docs** | https://docs.claude.com/en/api/overview |
 
 ## 2. Razorpay

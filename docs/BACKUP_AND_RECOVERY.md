@@ -9,7 +9,7 @@ Earlier detail: BACKUP_AND_CONTINUITY.md, BACKUP_AND_RECOVERY_VERIFICATION.md.
 |---|---|---|
 | **Application code** | GitHub `karantargotra24-design/marketing.in`, branch `ccr-f9efde9b-s15aac`, pushed after every change | ✅ |
 | **Deployments** | Every Hostinger build is versioned; any earlier build or commit can be redeployed (ROLLBACK.md) | ✅ |
-| **Database schema** | 9 migrations in `supabase/migrations`, recorded in `public.scapeos_migrations` | ✅ Rebuilt from scratch on every local test run |
+| **Database schema** | 10 migrations in `supabase/migrations`, recorded in `public.scapeos_migrations` | ✅ Rebuilt from scratch on every local test run |
 | **Workspace data** | **Settings → System → Download backup** (owner only): a gzip JSON snapshot of the whole workspace | ✅ Verified (below) |
 | **Database login** | `supabase/roles/growthos_app.sql` (recreate with a new password) | ✅ |
 | **Secrets** | Hostinger environment variables only. Keep a copy in your password manager | Owner |
@@ -50,7 +50,7 @@ Earlier detail: BACKUP_AND_CONTINUITY.md, BACKUP_AND_RECOVERY_VERIFICATION.md.
    - Prints per-table counts and any mismatches.
    - `--verify-only` does a full dry run and rolls back.
 5. Point Hostinger `DATABASE_URL` at the new database (pooler, port 6543) → **Save and redeploy**.
-6. Check `/api/health` (`db: up`, migrations 9+), sign in, and spot-check clients and leads.
+6. Check `/api/health` (`db: up`, migrations 10+), sign in, and spot-check clients and leads.
 
 ## Verification evidence (30 Nov 2026)
 
@@ -61,6 +61,7 @@ Earlier detail: BACKUP_AND_CONTINUITY.md, BACKUP_AND_RECOVERY_VERIFICATION.md.
 | Sign-in on the restored database with the original password | ✅ Owner signed in; all 6 leads listed |
 | Second restore into the same database | ✅ Refused: "agency already exists", nothing changed |
 | **Live staging:** owner download (test workspace) → restored into a fresh local database | ✅ 9 migrations, 0 mismatches, only the owner's own workspace |
+| **1 Dec fix:** appointments and lead forms (migration 10) were missing from the backup. The backup now reads every table with `agency_id` from the database catalog, so a future table can't be left out | ✅ Local: owner download with 1 appointment + 1 form → restored into a fresh database (10 migrations): 19 rows, **0 mismatches**, appointment, form and lead present |
 | Access control | ✅ Signed out 401; non-owners 403; rate limit 3/hour; audit entry written |
 
 ## Other recovery cases

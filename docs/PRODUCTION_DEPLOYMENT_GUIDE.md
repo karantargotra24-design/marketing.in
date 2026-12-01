@@ -1,6 +1,6 @@
 # Production deployment guide: os.scapemedia.in
 
-**Status (30 Nov 2026): prepared, not deployed.**
+**Status (1 Dec 2026): prepared, not deployed.**
 - Every step that changes DNS, creates paid resources, promotes a database or touches the main domain is marked **🔒 APPROVAL**.
 - Nothing marked that way has been done.
 - Staging stays as it is: https://engaged-slateblue-quetzal-61.hostingersite.com
@@ -14,7 +14,7 @@
 | `crm.scapemedia.in` | Existing live site (Hostinger subdomain). **Not touched; not used by Growth OS** |
 | Hostinger plan | Unlimited Web Hosting, order `1010345655`: **non_renewing, expires 13 Dec 2026** (₹799/month to renew). All sites go offline at expiry |
 | Supabase | `growth-os-staging` active (ap-south-1). `marketing-os` and `scapemedia-academy` paused. Free plan: no backups; inactive projects pause after a week |
-| App | Next.js 16 standalone on Node 22, `build:webpack`. 9 migrations. Least-privilege DB login `growthos_app` |
+| App | Next.js 16 standalone on Node 22, `build:webpack`. 10 migrations (35 agency tables, all with RLS). Least-privilege DB login `growthos_app` |
 
 ## 1. Decisions you need to make (blockers)
 
@@ -69,7 +69,7 @@
 
 ## 5. Production smoke tests
 
-1. `/api/health` (with token): `ok`, `db: up`, 9+ migrations, `cronStale: false` after 15 minutes.
+1. `/api/health` (with token): `ok`, `db: up`, 10+ migrations, `cronStale: false` after 15 minutes.
 2. `/login` shows ADMIN LOGIN and CLIENT LOGIN; `/admin/login` and `/client/login` redirect correctly.
 3. Super Admin signs in with the **existing** password (restored), sees the dashboard, then signs out.
 4. Wrong-portal sign-in rejected; client portal isolation (one client can't see another).

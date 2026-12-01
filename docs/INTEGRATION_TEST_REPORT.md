@@ -2,14 +2,14 @@
 
 **Date:** 30 Nov 2026 · **Deployed:** `876a3c1` on staging · **Provider credentials on staging:** none (checked by name in Hostinger)
 
-## Checklist (updated 30 Nov 2026 16:00 UTC, deployed `30809c4`)
+## Checklist (updated 1 Dec 2026, deployed `ad9c87f`)
 
 | Integration | Status | Evidence / next step |
 |---|---|---|
 | Inbound lead webhook | ✅ Connected and verified (built in) | Live (Phase 6) |
 | CSV import / export | ✅ Connected and verified (built in) | Live (Phase 6) |
 | Outbound webhooks | ✅ **Connected and verified** | Live signed self-test passed 15:54 UTC; 6 live signature tests passed (below) |
-| Anthropic Claude | ✅ **Connected and verified** | Live Models API lookup passed 15:57 UTC: key valid, `claude-opus-5-5` (Claude Opus 5.5) available, no tokens billed |
+| Anthropic Claude | ❌ **Connection failed: account has no credits** | 1 Dec: key valid and `claude-opus-5-5` available, but the free Messages API check (token count) returns "credit balance is too low". AI replies can't run until credits are added (your purchase) |
 | Razorpay (test mode) | ⏳ **Credentials required: next** | Test-mode keys + webhook secret |
 | Email (Resend) | ⏳ Credentials required | Needs domain DNS (your approval) |
 | Meta Ads | ⏳ Credentials required | — |
@@ -19,7 +19,18 @@
 | Meta Lead Ads (new) | ⏳ Credentials required | Signed webhook flow verified locally end to end (mock Graph API); live endpoint fails closed (503/403) |
 | Google Analytics 4 (new) | ⏳ Credentials required | Built 30 Nov; JWT accepted by Google's live token endpoint (`invalid_grant` for a throwaway key); 11 unit tests |
 
-**Connected via a live provider test: 1 of 9 credentialed providers (Anthropic)**, plus outbound webhook signing. Connection failed: none. Implementation incomplete: none.
+**Connected via a live provider test:** outbound webhook signing. **Connection failed: Anthropic (no credits on the account; the key itself is valid).** Implementation incomplete: none.
+
+### Provider 1: Anthropic: stronger test (live, 1 Dec 2026)
+The 30 Nov test only checked that the model exists. The test now uses the official SDK and also calls the free token-count endpoint, which proves the Messages API accepts requests from this account.
+
+| Check | Result |
+|---|---|
+| `GET /v1/models/claude-opus-5-5` | ✅ 200: key valid, model available |
+| `POST /v1/messages/count_tokens` (free, no tokens billed) | ❌ 400 "Your credit balance is too low to access the Anthropic API" |
+| Meaning | The AI Center and AI lead qualification **cannot generate replies** until credits are added in console.anthropic.com → Billing |
+| App message | Shown as **Connection failed** with that exact fix (unit test added). Previously this would have been a raw "HTTP 400" |
+| Re-check | Test-logic changes now bump a per-provider test version, so the scheduler re-tests stored results on the next 15-minute tick (no waiting for the daily run) |
 
 ### Provider 1: Anthropic (live, 30 Nov 2026)
 | Check | Result |

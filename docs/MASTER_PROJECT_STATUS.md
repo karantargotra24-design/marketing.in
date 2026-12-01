@@ -1,14 +1,14 @@
 # Master project status: ScapeMedia Growth OS
 
-**Updated:** 30 Nov 2026 · **Staging:** https://engaged-slateblue-quetzal-61.hostingersite.com · **Deployed:** `8e39250` · **Production target:** https://os.scapemedia.in (not deployed; approval needed)
+**Updated:** 1 Dec 2026 · **Staging:** https://engaged-slateblue-quetzal-61.hostingersite.com · **Deployed:** `ad9c87f` · **Production target:** https://os.scapemedia.in (not deployed; approval needed)
 
-**Overall status: staging feature-complete for the approved scope. Waiting on provider credentials and your production decisions.**
+**Overall status: staging feature-complete, including calendar/appointments and lead forms (added 1 Dec). Waiting on Anthropic credits, provider credentials and your production decisions.**
 
 ## 1. Integrations (live checklist)
 
 | # | Integration | Code | Live status (staging) | Evidence | What's needed next |
 |---|---|---|---|---|---|
-| 1 | Anthropic Claude | ✅ | ✅ **Connected and verified** | `claude-opus-5-5` available (Models API, 30 Nov 16:00 UTC); auto re-verified | — |
+| 1 | Anthropic Claude | ✅ (official SDK test) | ❌ **Connection failed: no credits** | Key valid, `claude-opus-5-5` available, but the free token-count call returns "credit balance is too low" (1 Dec). AI replies can't run | **You:** add credits, console.anthropic.com → Billing (purchase 🔒) |
 | 2 | Razorpay | ✅ (+ live-key guard, no test-mode notifications) | ⏳ Credentials required | Read-only test + webhook signature tested (unit) | **You:** test keys + webhook secret (INTEGRATION_SETUP_GUIDE §2) |
 | 3 | Resend email | ✅ | ⏳ Credentials required | Domain-verification aware test | Domain DNS (**your approval**) + sending key |
 | 4a | Meta Ads reporting | ✅ | ⏳ Credentials required | Ad-account access test | System-user token (`ads_read`) |
@@ -21,7 +21,7 @@
 | — | Inbound lead webhook | ✅ | ✅ Built in · working | Live (Phase 6) | — |
 | — | CSV import/export | ✅ | ✅ Built in · working | Live (Phase 6) | — |
 
-**Connected with a live provider test:** Anthropic and outbound webhook signing. Nothing else is shown as Connected.
+**Connected with a live provider test:** outbound webhook signing. Anthropic's key is valid but the account has no credits, so it shows Connection failed. Nothing else is shown as Connected.
 
 ## 2. Modules
 
@@ -34,12 +34,14 @@
 | Automations | ✅ Working | Live |
 | Reports + **website traffic (GA4, new)** | ✅ Working (traffic needs a GA4 key) | Live (reports) |
 | Content calendar + approvals | ✅ Working | Live |
-| AI Center | ✅ Working with a live key | Key verified; a paid generation test needs your OK |
+| AI Center | ⚠️ Built; **blocked by Anthropic credits** | Key + model verified; Messages API refuses until credits are added |
+| **Calendar + appointments (new, 1 Dec)** | ✅ Working | Live: IST booking, lead page card, portal "Upcoming" (notes hidden) |
+| **Lead form builder + hosted form pages (new, 1 Dec)** | ✅ Working | Live: create form, mobile submit → lead, bot-speed block, input kept on error |
 | Team, permissions (5 roles), client portal, audit logs | ✅ Working | Live |
 | Integration Center | ✅ Working | Live |
 | **Backup / restore (new)** | ✅ Working | Local and live (BACKUP_AND_RECOVERY.md) |
 | Billing | ✅ Code ready; Razorpay credentials required | Local |
-| Not built (outside the approved scope so far) | Appointments/meetings calendar, form builder, landing pages, file storage, separate Contacts/Companies | — |
+| Not built | File storage (needs a storage decision), separate Contacts/Companies (leads and clients cover these), a separate Deal object (value + won/lost live on leads), a designed landing-page builder | — |
 
 ## 3. Platform
 
@@ -47,19 +49,20 @@
 |---|---|
 | Authentication | ✅ ADMIN/CLIENT portals, sessions, forced password change, rate limits (live) |
 | Security | ✅ Critical/High/Medium open: 0 (SECURITY_AUDIT.md, SECURITY_REAUDIT.md) |
-| RLS | ✅ 33/33 tables, 6/6 SQL suites (local; staging catalog re-run after migration 9) |
+| RLS | ✅ 35/35 tables, 6/6 SQL suites (local); catalog guard passes on staging after migration 10 |
 | Scheduler | ✅ Every 15 minutes; changed credentials verified on the next tick; daily full re-check; no duplicate runs |
-| Backups | ✅ In-app backup + verified restore. ⚠️ No automatic database backups on the free plan |
+| Backups | ✅ In-app backup + verified restore (now covers every table, fixed 1 Dec). ⚠️ No automatic database backups on the free plan |
 | Hosting | ⚠️ **Hostinger plan non-renewing; expires 13 Dec 2026** |
 
 ## 4. Waiting on you (approval or credentials)
 
 | # | Item | Type |
 |---|---|---|
-| 1 | Razorpay **test** keys + webhook secret | Credentials (next provider) |
+| 1 | **Anthropic credits** (AI Center won't reply without them) | Purchase 🔒 |
+| 1b | Razorpay **test** keys + webhook secret | Credentials (next provider) |
 | 2 | Renew Hostinger hosting before 13 Dec | Purchase 🔒 |
 | 3 | Production database choice (Supabase Pro recommended) | Decision / purchase 🔒 |
 | 4 | Create `os.scapemedia.in` website + DNS record | Approval 🔒 |
 | 5 | Resend domain DNS records | Approval 🔒 |
 | 6 | Meta app / system user, Google Cloud project, Google Ads developer token | Your dashboards (no signed-in browser here) |
-| 7 | One paid AI generation test (a few paise) to verify the AI Center end to end | Approval |
+| 7 | After credits: one paid AI generation test (a few paise) to verify the AI Center end to end | Approval |

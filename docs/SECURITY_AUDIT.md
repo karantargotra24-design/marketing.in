@@ -115,6 +115,18 @@ Method: the installed `security-review` skill checklist (authn/authz bypass, pri
 
 None of these accept a client- or agency-id from the browser without an ownership check.
 
+## CRM modules review (1 Dec 2026, deployed `ad9c87f`)
+
+| Area | Control | Evidence |
+|---|---|---|
+| Public lead forms (`/f/<token>`) | 128-bit random token; turned-off or unknown form → 404; honeypot + minimum fill time (bot-speed block) + per-IP rate limit; server-side validation; consent checkboxes recorded; form config read by the server, never through RLS | Local e2e 10/10; live: bot-speed submit blocked, real submit created one lead |
+| Framing | Only `/f/` may be embedded (CSP `frame-ancestors 'self' https:`); every other page sends `X-Frame-Options: DENY` | Headers checked locally and live |
+| New tables (`appointments`, `lead_forms`) | RLS on both; staff-only writes; client logins read only their own client's appointments (notes hidden in the portal); tenant-reference trigger; admin-only delete | RLS catalog guard 35/35; portal e2e |
+| Tenant guard | Agency Admins can now own leads and be assigned tasks/appointments (previously rejected); still limited to the same agency | Migration 10; e2e |
+| Backups | Every agency-scoped table is now included (catalog-driven) | BACKUP_AND_RECOVERY.md |
+
+No new Critical/High/Medium findings.
+
 ## Integration completion review (30 Nov 2026, deployed `8e39250`)
 
 New attack surfaces added in this phase, and how each is protected:

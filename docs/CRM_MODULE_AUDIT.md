@@ -1,6 +1,6 @@
 # CRM module audit (Phase 6)
 
-**Date:** 30 Nov 2026 · **Code:** `a601534` (deployed) / branch `ccr-f9efde9b-s15aac` · **Staging:** https://engaged-slateblue-quetzal-61.hostingersite.com
+**Date:** 1 Dec 2026 · **Code:** `ad9c87f` (deployed) / branch `ccr-f9efde9b-s15aac` · **Staging:** https://engaged-slateblue-quetzal-61.hostingersite.com
 
 **Status labels:**
 - **Verified live:** exercised on the Hostinger staging site against Supabase.
@@ -24,15 +24,15 @@
 | CRM pipeline | Working | **Verified live** |
 | Deals | **Partial**: lead value + won/lost stages; no separate deal object | Verified live (value on board) |
 | Tasks | Working | **Verified live** |
-| Calendar | **Partial**: content calendar only; no meetings calendar | Verified live (content) |
-| Appointments | **Not implemented**: a "test drive booked" stage exists, no scheduling | — |
+| Calendar | ✅ **Added 1 Dec** (`/calendar`): week/agenda of appointments, plus the content calendar | **Verified live** |
+| Appointments | ✅ **Added 1 Dec**: test drive, site visit, meeting, call, consultation; booked from the lead page; IST times; status (completed/cancelled/no-show); client portal shows upcoming ones (internal notes hidden) | **Verified live** (11:15 IST stored as 05:45 UTC) |
 | Conversations | ✅ **Unified inbox added 30 Nov** (`/conversations`): every WhatsApp/email thread, filters, needs-reply; replies via the lead's Engage panel | Local; deployed |
 | WhatsApp | Implemented; **credentials required** | Webhook fail-closed live; signed-webhook flows locally |
 | Email (Resend) | Implemented; **credentials required** | Same as WhatsApp |
 | Campaigns | Working (CSV import + API sync code) | **Verified live** (Meta CSV import) |
 | Marketing automation | Working (Automation Studio) | **Verified live** |
-| Forms | **Partial**: per-client lead webhook + **Meta Lead Ads instant forms (added 30 Nov)**; no form builder | **Verified live** (webhook); Lead Ads locally |
-| Landing pages | **Not implemented** | — |
+| Forms | ✅ **Form builder added 1 Dec** (`/forms`): up to 20 fields, custom fields, WhatsApp/call consent, source; plus the lead webhook and Meta Lead Ads | **Verified live** |
+| Landing pages | ✅ **Hosted form pages added 1 Dec** (`/f/<token>`): headline, intro, mobile-first, embeddable on the client's site, lead + task created on submit | **Verified live** (mobile) |
 | Reports | Working | **Verified live** |
 | Analytics | ✅ KPIs + **GA4 website traffic in reports (added 30 Nov)**; needs a GA4 service-account key | Verified live (KPIs); GA4 unit-tested |
 | Team management | Working | **Verified live** (auth suite) |
@@ -98,7 +98,7 @@
 
 ### Calendar / Appointments
 - **Content calendar:** `content_posts` with statuses draft → in_review → approved/changes_requested → published, and client approvals (CA only).
-- **Appointments:** not implemented; no booking or meeting entity.
+- **Appointments (1 Dec):** `agency.appointments` (migration 10). Booked from the lead page or `/calendar`; times entered and shown in IST; assignee can be an owner, admin or member; staff-only edits, admin-only delete; portal read-only for the client's own appointments, notes hidden.
 
 ### Conversations / WhatsApp / Email
 - **AI conversations:** private per user (RLS `ai_conv_own`).
@@ -109,7 +109,7 @@
 - **Resend email:** one-click unsubscribe; bounce/complaint suppression.
 - **Without credentials:** sends are logged as **skipped** with the reason (verified live: "WhatsApp skipped, logged").
 - **Tables:** `messages`, `ai_conversations`, `ai_messages`.
-- **Gap:** no unified inbox screen.
+- **Unified inbox:** `/conversations` (30 Nov).
 
 ### Campaigns / Marketing / Analytics
 - **Function:**
@@ -126,8 +126,9 @@
 - **Tests:** live core (templates, stage automation).
 
 ### Forms / Landing pages
-- **Forms:** external forms post to the client webhook, including consent fields. There's no built-in form builder.
-- **Landing pages:** not implemented.
+- **Form builder (1 Dec):** `agency.lead_forms` (migration 10); fields map to lead fields or the client's custom fields; turn a form off at any time.
+- **Hosted pages:** `/f/<token>`; honeypot, minimum fill time, per-IP rate limit, server-side validation; input kept after a validation error; embeddable (only `/f/` may be framed).
+- **Still external:** a fully designed landing-page builder (sections, images). The hosted form page covers lead capture.
 
 ### Reports
 - **Function:** per-client report (`/reports/[clientId]`) and portal report: leads, conversions, spend, CPL.
