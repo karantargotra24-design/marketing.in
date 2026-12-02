@@ -10,6 +10,7 @@ import { runAgentChat } from "@/services/aiService";
 import { anthropicConfigured } from "@/integrations/anthropic";
 import { rateLimit } from "@/lib/rateLimit";
 import { fail, ok, type ActionState } from "@/lib/actionState";
+import { AI_MODEL_IDS } from "@/lib/aiModels";
 
 export async function startConversationAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const u = await requireStaff();
@@ -60,7 +61,7 @@ export async function deleteConversationAction(fd: FormData) {
 
 const agentSchema = z.object({
   id: z.string().uuid(), name: z.string().trim().min(1).max(80), description: z.string().trim().max(400),
-  system_prompt: z.string().trim().min(20, "Prompt is too short").max(12000), model: z.string().trim().regex(/^claude-[a-z0-9-]+$/, "Use a Claude model id, e.g. claude-opus-5-5"),
+  system_prompt: z.string().trim().min(20, "Prompt is too short").max(12000), model: z.string().trim().refine((m) => AI_MODEL_IDS.includes(m), "Choose one of the listed models"),
   enabled: z.string().optional().transform((v) => v === "on"),
 });
 export async function updateAgentAction(_: ActionState, fd: FormData): Promise<ActionState> {

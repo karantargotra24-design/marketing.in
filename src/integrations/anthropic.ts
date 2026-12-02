@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { supportsServerFallback } from "@/lib/aiModels";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 export type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -20,11 +21,12 @@ export async function chat(system: string, messages: ChatTurn[], opts: { model?:
   if (!anthropicConfigured()) return { ok: false, error: "ANTHROPIC_API_KEY is not set on the server", retryable: false };
   const started = Date.now();
   try {
+    const model = opts.model || DEFAULT_MODEL;
     const res = await getClient().beta.messages.create({
-      model: opts.model || DEFAULT_MODEL,
+      model,
       max_tokens: opts.maxTokens ?? 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      // Refusal fallback where the model supports it (Opus/Sonnet); Haiku has no server-side fallback.
+      ...(supportsServerFallback(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),
       output_config: { effort: opts.effort ?? "medium" },
       cache_control: { type: "ephemeral" },
       system,

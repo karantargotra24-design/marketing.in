@@ -6,12 +6,14 @@ import { addActivity } from "@/db/crm";
 import { anthropicConfigured, chat, type ChatTurn } from "@/integrations/anthropic";
 import { formatINR } from "@/lib/format";
 import { DEFAULT_AGENTS } from "./aiAgents";
+import { DEFAULT_AGENT_MODEL } from "@/lib/aiModels";
+import { DEFAULT_MODEL } from "@/integrations/anthropic";
 
 /** Creates the default agents for an agency if it has none (idempotent). */
 export async function ensureDefaultAgents(tx: Tx, agencyId: string) {
   for (const a of DEFAULT_AGENTS) {
-    await tx`insert into agency.ai_agents (agency_id, key, name, description, system_prompt)
-             values (${agencyId}, ${a.key}, ${a.name}, ${a.description}, ${a.prompt}) on conflict (agency_id, key) do nothing`;
+    await tx`insert into agency.ai_agents (agency_id, key, name, description, system_prompt, model)
+             values (${agencyId}, ${a.key}, ${a.name}, ${a.description}, ${a.prompt}, ${DEFAULT_AGENT_MODEL[a.key] ?? DEFAULT_MODEL}) on conflict (agency_id, key) do nothing`;
   }
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ArrowUp } from "lucide-react";
 import { ActionForm, SubmitButton } from "@/ui/forms";
 import { Field } from "@/ui/kit";
+import { AI_MODELS, AI_MODEL_IDS } from "@/lib/aiModels";
 import { sendMessageAction, startConversationAction, updateAgentAction } from "./actions";
 
 export function StartChat({ agents, clients, configured, defaultAgent }: { agents: { id: string; name: string }[]; clients: { id: string; name: string }[]; configured: boolean; defaultAgent?: string }) {
@@ -42,9 +43,11 @@ export function AgentEditor({ a }: { a: { id: string; name: string; description:
   return (
     <ActionForm action={updateAgentAction} className="grid gap-3">
       <input type="hidden" name="id" value={a.id} />
-      <div className="grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[1fr_320px_auto] sm:items-end">
         <Field label="Name"><input name="name" defaultValue={a.name} required className="input" /></Field>
-        <Field label="Model"><input name="model" defaultValue={a.model} required className="input" /></Field>
+        <Field label="Model" hint={AI_MODELS.find((m) => m.id === a.model)?.price ? `${AI_MODELS.find((m) => m.id === a.model)!.price} per M tokens` : undefined}>
+          <select name="model" defaultValue={AI_MODEL_IDS.includes(a.model) ? a.model : "claude-opus-5-5"} className="input">
+            {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.price})</option>)}</select></Field>
         <label className="flex h-[38px] items-center gap-2 text-[13px]"><input type="checkbox" name="enabled" defaultChecked={a.enabled} className="size-4 accent-[var(--accent)]" />Enabled</label>
       </div>
       <Field label="Description"><input name="description" defaultValue={a.description ?? ""} maxLength={400} className="input" /></Field>
