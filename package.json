@@ -4,18 +4,32 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "next build && node scripts/standalone-assets.mjs",
+    "build:webpack": "next build --webpack && node scripts/standalone-assets.mjs && node scripts/check-static-paths.mjs",
+    "start": "node .next/standalone/server.js",
+    "start:next": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:rls": "node scripts/db.mjs rls-test",
+    "test:e2e": "node tests/e2e/growth-os.e2e.cjs",
+    "test:e2e:phase2": "node tests/e2e/phase2.e2e.cjs",
+    "test:e2e:pilot": "node tests/e2e/pilot.e2e.cjs",
+    "test:e2e:auth": "node tests/e2e/auth.e2e.cjs",
+    "db:local": "node scripts/db.mjs local-shim && node scripts/db.mjs migrate",
+    "db:migrate": "node scripts/db.mjs migrate",
+    "db:bootstrap": "node scripts/db.mjs bootstrap"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.118.0",
-    "next": "^16.4.3",
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "lucide-react": "^1.84.0",
+    "next": "^16.4.6",
+    "postgres": "^4.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
