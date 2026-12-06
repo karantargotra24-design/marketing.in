@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { DEFAULT_MODEL } from "./anthropic";
 import { freeAiBase, freeModelName } from "./freeAi";
+import nodemailer from "nodemailer";
+import { smtpError, smtpOptions } from "./mailer";
 import { AI_MODELS, DEFAULT_AGENT_MODEL, DEFAULT_MODEL as DEFAULT_FREE_MODEL } from "@/lib/aiModels";
 import { Ga4Error, listAccessibleProperties, readServiceAccount } from "./ga4";
 
@@ -20,7 +22,7 @@ export const PROVIDER_ENV: Record<string, { required: string[]; optional: string
   free_ai: { required: ["FREE_AI_API_KEY"], optional: ["FREE_AI_BASE_URL", "FREE_AI_MODEL"] },
   anthropic: { required: ["ANTHROPIC_API_KEY"], optional: [] },
   whatsapp: { required: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], optional: ["META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_INBOUND_CLIENT_ID"] },
-  email: { required: ["RESEND_API_KEY", "EMAIL_FROM"], optional: ["RESEND_WEBHOOK_SECRET"] },
+  email: { required: ["EMAIL_FROM"], optional: ["SMTP_USER", "SMTP_PASSWORD", "SMTP_HOST", "SMTP_PORT", "RESEND_API_KEY", "RESEND_WEBHOOK_SECRET"] },
   meta_ads: { required: ["META_ACCESS_TOKEN"], optional: [] },
   google_ads: { required: ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"], optional: ["GOOGLE_ADS_LOGIN_CUSTOMER_ID"] },
   razorpay: { required: ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"], optional: ["RAZORPAY_WEBHOOK_SECRET"] },
@@ -31,7 +33,7 @@ export const PROVIDER_ENV: Record<string, { required: string[]; optional: string
 };
 
 /** Values that must never appear in a stored or displayed result. */
-const SECRET_VARS = ["FREE_AI_API_KEY", "ANTHROPIC_API_KEY", "WHATSAPP_TOKEN", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "RESEND_API_KEY", "RESEND_WEBHOOK_SECRET",
+const SECRET_VARS = ["SMTP_PASSWORD", "FREE_AI_API_KEY", "ANTHROPIC_API_KEY", "WHATSAPP_TOKEN", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "RESEND_API_KEY", "RESEND_WEBHOOK_SECRET",
   "META_ACCESS_TOKEN", "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
   "ELEVENLABS_API_KEY", "ELEVENLABS_WEBHOOK_SECRET", "OUTBOUND_WEBHOOK_SECRET", "GOOGLE_SERVICE_ACCOUNT_JSON", "META_LEADS_VERIFY_TOKEN", "SESSION_SECRET", "CRON_SECRET", "HEALTH_TOKEN", "DATABASE_URL"];
 
@@ -148,7 +150,28 @@ async function whatsapp(env: Env, f: Fetch): Promise<TestResult> {
   return result(true, "ok", `Number ${str(pick(r.json, "display_phone_number")) ?? "?"} (${str(pick(r.json, "verified_name")) ?? "name pending"}), quality ${str(pick(r.json, "quality_rating")) ?? "unknown"}`, warnings);
 }
 
-async function email(env: Env, f: Fetch): Promise<TestResult> {
+/** SMTP login check: connects, upgrades to TLS and authenticates. Sends nothing. Replaceable in tests. */
+export type SmtpVerify = (opts: ReturnType<typeof smtpOptions>) => Promise<unknown>;
+const realSmtpVerify: SmtpVerify = async (opts) => { const t = nodemailer.createTransport(opts); try { return await t.verify(); } finally { t.close(); } };
+
+async function smtp(env: Env, verify: SmtpVerify): Promise<TestResult> {
+  const from = /<?([^<>\s]+@[^<>\s]+)>?\s*$/.exec(env.EMAIL_FROM ?? "")?.[1]?.toLowerCase();
+  if (!from) return result(false, "config", 'EMAIL_FROM must look like "ScapeMedia <hello@yourdomain.in>"');
+  const opts = smtpOptions(env);
+  const warnings = ["Bounce/complaint tracking isn't available over SMTP; bounces arrive in the mailbox inbox"];
+  if (opts.auth.user.toLowerCase() !== from) warnings.unshift(`EMAIL_FROM (${from}) differs from SMTP_USER (${opts.auth.user}); Hostinger only sends as the mailbox itself or its aliases`);
+  try {
+    await verify(opts);
+    return result(true, "ok", `Logged in to ${opts.host}:${opts.port} as ${opts.auth.user}. Emails will be sent from ${from}.`, warnings);
+  } catch (e) {
+    const msg = smtpError(e);
+    return result(false, /login failed/.test(msg) ? "auth" : /connect/.test(msg) ? "network" : "config", msg, warnings);
+  }
+}
+
+async function email(env: Env, f: Fetch, deps: Deps = {}): Promise<TestResult> {
+  if (has(env, "SMTP_USER", "SMTP_PASSWORD")) return smtp(env, deps.smtpVerify ?? realSmtpVerify);
+  if (!has(env, "RESEND_API_KEY")) return result(false, "not_configured", "Credentials required: SMTP_USER and SMTP_PASSWORD (your Hostinger mailbox), or RESEND_API_KEY");
   const base = env.RESEND_API_BASE?.trim() || "https://api.resend.com";
   const domain = /@([^>\s]+)>?\s*$/.exec(env.EMAIL_FROM ?? "")?.[1]?.toLowerCase();
   if (!domain) return result(false, "config", 'EMAIL_FROM must look like "ScapeMedia <hello@yourdomain.in>"');
@@ -255,19 +278,20 @@ async function metaLeads(env: Env, f: Fetch): Promise<TestResult> {
   return result(true, "ok", "Token can read leads (leads_retrieval granted); webhook signature and verify token configured. Map each client's Facebook Page ID.", warnings);
 }
 
-const TESTS: Record<string, (env: Env, f: Fetch) => Promise<TestResult>> = { meta_leads: metaLeads, free_ai: freeAi, anthropic, whatsapp, email, meta_ads: metaAds, google_ads: googleAds, razorpay, voice, ga4 };
+type Deps = { smtpVerify?: SmtpVerify };
+const TESTS: Record<string, (env: Env, f: Fetch, deps?: Deps) => Promise<TestResult>> = { meta_leads: metaLeads, free_ai: freeAi, anthropic, whatsapp, email, meta_ads: metaAds, google_ads: googleAds, razorpay, voice, ga4 };
 
 export const isTestable = (id: string) => id in TESTS;
 
 /** Runs the provider's read-only test. Never throws; never returns secret values. */
-export async function runProviderTest(id: string, env: Env = process.env, f: Fetch = fetch): Promise<TestResult> {
+export async function runProviderTest(id: string, env: Env = process.env, f: Fetch = fetch, deps: Deps = {}): Promise<TestResult> {
   const t = TESTS[id];
   if (!t) return result(false, "config", "No live test for this integration");
   const vars = PROVIDER_ENV[id];
   const missing = vars.required.filter((n) => !env[n]?.trim());
   if (missing.length) return result(false, "not_configured", `Credentials required: ${missing.join(", ")}`);
   try {
-    const r = await t(env, f);
+    const r = await t(env, f, deps);
     return { ...r, detail: redactSecrets(r.detail, env), warnings: r.warnings.map((w) => redactSecrets(w, env)) };
   } catch {
     return result(false, "network", "Unexpected error while testing. Try again.");

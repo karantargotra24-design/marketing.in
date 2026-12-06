@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { asSystem } from "@/db/sql";
 import { hashPassword, newToken, sha256, verifyPassword } from "@/lib/password";
 import { log } from "@/lib/log";
-import { emailConfigured } from "./messaging";
+import { emailConfigured, sendMail } from "@/integrations/mailer";
 import type { Role } from "./auth";
 
 export const MIN_PASSWORD = 12;
@@ -82,17 +82,9 @@ export async function requestPasswordReset(emailRaw: string): Promise<void> {
   });
   if (!row) return;
   const link = `${process.env.APP_URL ?? ""}/reset-password?token=${encodeURIComponent(token)}`;
-  try {
-    const res = await fetch(`${process.env.RESEND_API_BASE || "https://api.resend.com"}/emails`, {
-      method: "POST", signal: AbortSignal.timeout(10000),
-      headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [email], subject: "Reset your ScapeMedia Growth OS password",
-        text: `Someone asked to reset the password for this account.\n\nSet a new password (link valid for ${RESET_MINUTES} minutes, single use):\n${link}\n\nIf this wasn't you, ignore this email; your password stays the same.` }),
-    });
-    if (!res.ok) await log.error("auth.reset_email", new Error(`Resend ${res.status}`), { agencyId: row.agency_id });
-  } catch (e) {
-    await log.error("auth.reset_email", e, { agencyId: row.agency_id });
-  }
+  const r = await sendMail({ to: email, subject: "Reset your ScapeMedia Growth OS password",
+    text: `Someone asked to reset the password for this account.\n\nSet a new password (link valid for ${RESET_MINUTES} minutes, single use):\n${link}\n\nIf this wasn't you, ignore this email; your password stays the same.` });
+  if (!r.ok) await log.error("auth.reset_email", new Error(r.error), { agencyId: row.agency_id });
 }
 
 /** Returns the user's role on success (to send them to the right login page), or null. */

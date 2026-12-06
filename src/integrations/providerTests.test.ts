@@ -251,3 +251,36 @@ describe("Free AI (OpenAI-compatible, Groq default)", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("Email over SMTP (Hostinger mailbox)", () => {
+  const env = { ...SESSION, EMAIL_FROM: "ScapeMedia <hello@scapemedia.in>", SMTP_USER: "hello@scapemedia.in", SMTP_PASSWORD: "mailbox-Pass-123" };
+  it("logs in to smtp.hostinger.com:465 over TLS, sends nothing, no HTTP calls", async () => {
+    const seen: unknown[] = [];
+    const { f, calls } = fake({});
+    const r = await runProviderTest("email", env, f, { smtpVerify: async (o) => { seen.push(o); return true; } });
+    expect(r).toMatchObject({ ok: true, kind: "ok" });
+    expect(seen[0]).toMatchObject({ host: "smtp.hostinger.com", port: 465, secure: true, auth: { user: "hello@scapemedia.in" } });
+    expect(calls).toHaveLength(0);
+    expect(r.detail).not.toContain(env.SMTP_PASSWORD);
+  });
+  it("587 uses STARTTLS (requireTLS)", async () => {
+    let o: { secure?: boolean; requireTLS?: boolean } = {};
+    await runProviderTest("email", { ...env, SMTP_PORT: "587" }, fake({}).f, { smtpVerify: async (x) => { o = x; } });
+    expect(o).toMatchObject({ secure: false, requireTLS: true });
+  });
+  it("wrong password → auth with the fix; password never echoed", async () => {
+    const r = await runProviderTest("email", env, fake({}).f, { smtpVerify: async () => { throw Object.assign(new Error(`535 auth failed ${env.SMTP_PASSWORD}`), { code: "EAUTH", responseCode: 535 }); } });
+    expect(r).toMatchObject({ ok: false, kind: "auth" });
+    expect(r.detail).toContain("SMTP_PASSWORD");
+    expect(r.detail).not.toContain(env.SMTP_PASSWORD);
+  });
+  it("warns when EMAIL_FROM is not the mailbox", async () => {
+    const r = await runProviderTest("email", { ...env, EMAIL_FROM: "ScapeMedia <sales@scapemedia.in>" }, fake({}).f, { smtpVerify: async () => true });
+    expect(r.warnings[0]).toContain("differs from SMTP_USER");
+  });
+  it("no SMTP and no Resend → not configured, names both options", async () => {
+    const r = await runProviderTest("email", { ...SESSION, EMAIL_FROM: "x <a@b.in>" }, fake({}).f);
+    expect(r).toMatchObject({ ok: false, kind: "not_configured" });
+    expect(r.detail).toContain("SMTP_USER");
+  });
+});

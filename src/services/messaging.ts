@@ -1,4 +1,5 @@
 import "server-only";
+import { EMAIL_SETUP_HINT, emailConfigured, sendMail } from "@/integrations/mailer";
 import { DISABLED_DETAIL, isProviderDisabled } from "@/integrations/state";
 import crypto from "node:crypto";
 import { asSystem, type Tx } from "@/db/sql";
@@ -13,7 +14,7 @@ type LeadRow = { id: string; agency_id: string; client_id: string; name: string;
 
 export const GRAPH_BASE = () => process.env.META_GRAPH_BASE || "https://graph.facebook.com/v26.0";
 export const whatsappConfigured = () => hasEnv("WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID");
-export const emailConfigured = () => hasEnv("RESEND_API_KEY", "EMAIL_FROM");
+export { emailConfigured };
 const digits = (p: string | null) => (p ?? "").replace(/\D/g, "");
 export const toE164India = (p: string | null) => { const d = digits(p); return d.length === 10 ? `91${d}` : d.length >= 11 ? d : null; };
 const WINDOW_MS = 24 * 3600 * 1000;
@@ -160,27 +161,22 @@ export async function sendEmail(leadId: string, subject: string, text: string, b
       template: subject.slice(0, 120), body: text, triggeredBy: by.triggeredBy, userId: by.userId };
     const planBlock = await featureBlock(tx, l.client_id, "email");
     if (planBlock) { await record(tx, { ...base, status: "skipped", error: planBlock }); return { status: "skipped", detail: planBlock }; }
-    if (!emailConfigured()) { await record(tx, { ...base, status: "skipped", error: "Email not connected" }); return { status: "skipped", detail: "Email not connected (RESEND_API_KEY, EMAIL_FROM)" }; }
+    if (!emailConfigured()) { await record(tx, { ...base, status: "skipped", error: "Email not connected" }); return { status: "skipped", detail: EMAIL_SETUP_HINT }; }
     if (await isProviderDisabled(l.agency_id, "email", tx)) { await record(tx, { ...base, status: "skipped", error: DISABLED_DETAIL.email }); return { status: "skipped", detail: DISABLED_DETAIL.email }; }
     if (!l.email) { await record(tx, { ...base, status: "skipped", error: "No email address" }); return { status: "skipped", detail: "Lead has no email address" }; }
     if (l.email_opted_out_at) { await record(tx, { ...base, status: "skipped", error: "Unsubscribed" }); return { status: "skipped", detail: "Contact unsubscribed from email" }; }
     const unsub = unsubscribeUrl(l.id);
     const body = `${text.replaceAll("{{name}}", l.name)}\n\n—\nTo stop these emails: ${unsub}`;
-    try {
-      const res = await fetch(`${process.env.RESEND_API_BASE || "https://api.resend.com"}/emails`, { method: "POST", signal: AbortSignal.timeout(10000),
-        headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
-        body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [l.email], subject, text: body,
-          headers: { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }) });
-      const json = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
-      if (!res.ok || !json.id) { const err = `Resend ${res.status}: ${json.message ?? "error"}`; await record(tx, { ...base, status: "failed", error: err }); return { status: "failed", detail: err }; }
-      await record(tx, { ...base, providerId: json.id, status: "sent" });
-      await addActivity(tx, { agencyId: l.agency_id, clientId: l.client_id, leadId: l.id, type: "email", body: `Email sent: ${subject}`, actorType: by.triggeredBy === "user" ? "user" : "system", userId: by.userId });
-      return { status: "ok", detail: "Accepted by Resend", messageId: json.id };
-    } catch (e) {
-      await record(tx, { ...base, status: "failed", error: "Network error reaching Resend" });
-      await log.error("email.send", e, { agencyId: l.agency_id });
-      return { status: "failed", detail: "Could not reach Resend" };
+    const r = await sendMail({ to: l.email, subject, text: body,
+      headers: { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
+    if (!r.ok) {
+      await record(tx, { ...base, status: "failed", error: r.error });
+      await log.error("email.send", new Error(r.error), { agencyId: l.agency_id });
+      return { status: "failed", detail: r.error };
     }
+    await record(tx, { ...base, providerId: r.id.slice(0, 200), status: "sent" });
+    await addActivity(tx, { agencyId: l.agency_id, clientId: l.client_id, leadId: l.id, type: "email", body: `Email sent: ${subject}`, actorType: by.triggeredBy === "user" ? "user" : "system", userId: by.userId });
+    return { status: "ok", detail: r.provider === "smtp" ? "Accepted by the mail server" : "Accepted by Resend", messageId: r.id };
   });
 }
 
