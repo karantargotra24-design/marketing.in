@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { supportsServerFallback } from "@/lib/aiModels";
 
-export const DEFAULT_MODEL = "claude-opus-5-5";
+export const DEFAULT_MODEL = "claude-opus-5-5"; // Claude default when an agent picks Claude without a model
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type ChatResult =
   | { ok: true; text: string; model: string; tokensIn: number; tokensOut: number; durationMs: number }

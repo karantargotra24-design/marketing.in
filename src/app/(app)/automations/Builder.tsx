@@ -17,7 +17,7 @@ const DEFAULTS: Record<Action["type"], Action> = {
   send_webhook: { type: "send_webhook", url: "https://" }, send_whatsapp: { type: "send_whatsapp", template: "", language: "en" },
   send_email: { type: "send_email", subject: "", body: "Hi {{name}}," }, ai_qualify: { type: "ai_qualify" },
 };
-const NEEDS: Partial<Record<Action["type"], string>> = { send_whatsapp: "Needs WhatsApp Cloud API credentials", send_email: "Needs Resend credentials", ai_qualify: "Needs ANTHROPIC_API_KEY" };
+const NEEDS: Partial<Record<Action["type"], string>> = { send_whatsapp: "Needs WhatsApp Cloud API credentials", send_email: "Needs Resend credentials", ai_qualify: "Needs an AI provider (FREE_AI_API_KEY or ANTHROPIC_API_KEY)" };
 
 function Step({ icon, label, children, tone = "neutral" }: { icon: React.ReactNode; label: string; children: React.ReactNode; tone?: "accent" | "neutral" }) {
   return (

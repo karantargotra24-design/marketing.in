@@ -1,6 +1,6 @@
 import { asUser, db } from "@/db/sql";
 import type { SessionUser } from "@/services/auth";
-import { anthropicConfigured } from "@/integrations/anthropic";
+import { aiConfigured } from "@/integrations/ai";
 import { formatDateTime } from "@/lib/format";
 import { nowMs } from "@/lib/clock";
 import { Badge, Card, CardHeader, Stat } from "@/ui/kit";
@@ -35,7 +35,7 @@ export async function SystemPanel({ u }: { u: SessionUser }) {
         <Stat label="Database" value={`${latency} ms`} sub={`${d.migrations.length} migrations applied`} />
         <Stat label="Scheduler" value={cronStale ? "Stale" : "OK"} sub={lastJob ? `last run ${formatDateTime(lastJob)}` : "never ran: set up the cron job"} />
         <Stat label="Errors (latest 15)" value={d.errors.length} sub={d.errors[0] ? `last ${formatDateTime(d.errors[0].created_at)}` : "none recorded"} />
-        <Stat label="AI (30 days)" value={ai.replies} sub={anthropicConfigured() ? `${ai.tokens.toLocaleString("en-IN")} tokens · ${ai.errors} errors` : "ANTHROPIC_API_KEY not set"} />
+        <Stat label="AI (30 days)" value={ai.replies} sub={aiConfigured() ? `${ai.tokens.toLocaleString("en-IN")} tokens · ${ai.errors} errors` : "No AI provider connected"} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="overflow-hidden"><CardHeader title="Scheduled jobs" description="POST /api/cron every 15 min" />

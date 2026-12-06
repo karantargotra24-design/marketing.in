@@ -2,6 +2,8 @@ import "server-only";
 import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { DEFAULT_MODEL } from "./anthropic";
+import { freeAiBase, freeModelName } from "./freeAi";
+import { AI_MODELS, DEFAULT_AGENT_MODEL, DEFAULT_MODEL as DEFAULT_FREE_MODEL } from "@/lib/aiModels";
 import { Ga4Error, listAccessibleProperties, readServiceAccount } from "./ga4";
 
 /**
@@ -15,6 +17,7 @@ type Fetch = typeof fetch;
 
 /** Every variable that identifies a provider's credentials (used for redaction and change detection). */
 export const PROVIDER_ENV: Record<string, { required: string[]; optional: string[] }> = {
+  free_ai: { required: ["FREE_AI_API_KEY"], optional: ["FREE_AI_BASE_URL", "FREE_AI_MODEL"] },
   anthropic: { required: ["ANTHROPIC_API_KEY"], optional: [] },
   whatsapp: { required: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], optional: ["META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_INBOUND_CLIENT_ID"] },
   email: { required: ["RESEND_API_KEY", "EMAIL_FROM"], optional: ["RESEND_WEBHOOK_SECRET"] },
@@ -28,7 +31,7 @@ export const PROVIDER_ENV: Record<string, { required: string[]; optional: string
 };
 
 /** Values that must never appear in a stored or displayed result. */
-const SECRET_VARS = ["ANTHROPIC_API_KEY", "WHATSAPP_TOKEN", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "RESEND_API_KEY", "RESEND_WEBHOOK_SECRET",
+const SECRET_VARS = ["FREE_AI_API_KEY", "ANTHROPIC_API_KEY", "WHATSAPP_TOKEN", "META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "RESEND_API_KEY", "RESEND_WEBHOOK_SECRET",
   "META_ACCESS_TOKEN", "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
   "ELEVENLABS_API_KEY", "ELEVENLABS_WEBHOOK_SECRET", "OUTBOUND_WEBHOOK_SECRET", "GOOGLE_SERVICE_ACCOUNT_JSON", "META_LEADS_VERIFY_TOKEN", "SESSION_SECRET", "CRON_SECRET", "HEALTH_TOKEN", "DATABASE_URL"];
 
@@ -37,7 +40,7 @@ export function redactSecrets(text: string, env: Env = process.env): string {
   for (const n of SECRET_VARS) { const v = env[n]?.trim(); if (v && v.length >= 6) out = out.split(v).join("[redacted]"); }
   // Belt and braces: token-shaped strings from provider messages.
   out = out.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted]");
-  return out.replace(/\b(EAA[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{10,}|re_[A-Za-z0-9_]{16,}|ya29\.[A-Za-z0-9._-]{10,}|1\/\/[A-Za-z0-9._-]{20,})/g, "[redacted]").slice(0, 600);
+  return out.replace(/\b(EAA[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{10,}|gsk_[A-Za-z0-9]{16,}|sk-or-[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{30,}|re_[A-Za-z0-9_]{16,}|ya29\.[A-Za-z0-9._-]{10,}|1\/\/[A-Za-z0-9._-]{20,})/g, "[redacted]").slice(0, 600);
 }
 
 const has = (env: Env, ...names: string[]) => names.every((n) => Boolean(env[n]?.trim()));
@@ -87,6 +90,22 @@ const pick = (j: unknown, ...path: string[]): unknown => path.reduce<unknown>((o
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 
 // ---------- providers ----------
+
+/** Lists the models the key can use (no tokens spent) and checks the free models the agents default to. */
+async function freeAi(env: Env, f: Fetch): Promise<TestResult> {
+  const base = freeAiBase(env);
+  const host = (() => { try { return new URL(base).host; } catch { return ""; } })();
+  if (!host || !base.startsWith("https://")) return result(false, "config", "FREE_AI_BASE_URL must be an https:// URL");
+  const r = await call(f, `${base}/models`, { headers: { authorization: `Bearer ${env.FREE_AI_API_KEY!.trim()}` } });
+  if (r.status !== 200 || !("json" in r)) return httpFailure(`Free AI (${host})`, r.status, "json" in r ? str(pick(r.json, "error", "message")) : undefined);
+  const ids = new Set(((pick(r.json, "data") as { id?: string }[] | undefined) ?? []).map((m) => String(m.id ?? "").replace(/^models\//, "")));
+  const wanted = [...new Set([DEFAULT_FREE_MODEL, ...Object.values(DEFAULT_AGENT_MODEL), ...AI_MODELS.filter((m) => m.provider === "free_ai").map((m) => m.id)])]
+    .map((id) => freeModelName(id, env));
+  const missing = [...new Set(wanted)].filter((m) => !ids.has(m));
+  const defaultName = freeModelName(DEFAULT_FREE_MODEL, env);
+  if (!ids.has(defaultName)) return result(false, "not_found", `Key works on ${host} (${ids.size} models), but the default model ${defaultName} is not available. Set FREE_AI_MODEL to one of: ${[...ids].slice(0, 8).join(", ")}`);
+  return result(true, "ok", `Connected to ${host}. ${ids.size} models available, including ${defaultName}.`, missing.length ? [`Not available on this key: ${missing.join(", ")}. Agents set to these will fail; pick another model in Configure agents.`] : []);
+}
 
 async function anthropic(env: Env, f: Fetch): Promise<TestResult> {
   // Official SDK, no retries (the caller reports failures). Two free calls: model metadata for the exact model the app uses,
@@ -236,7 +255,7 @@ async function metaLeads(env: Env, f: Fetch): Promise<TestResult> {
   return result(true, "ok", "Token can read leads (leads_retrieval granted); webhook signature and verify token configured. Map each client's Facebook Page ID.", warnings);
 }
 
-const TESTS: Record<string, (env: Env, f: Fetch) => Promise<TestResult>> = { meta_leads: metaLeads, anthropic, whatsapp, email, meta_ads: metaAds, google_ads: googleAds, razorpay, voice, ga4 };
+const TESTS: Record<string, (env: Env, f: Fetch) => Promise<TestResult>> = { meta_leads: metaLeads, free_ai: freeAi, anthropic, whatsapp, email, meta_ads: metaAds, google_ads: googleAds, razorpay, voice, ga4 };
 
 export const isTestable = (id: string) => id in TESTS;
 

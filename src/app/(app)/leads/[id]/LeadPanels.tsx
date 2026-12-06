@@ -85,7 +85,7 @@ export function AddTaskForm({ leadId, staff, me }: { leadId: string; staff: { id
 }
 
 export function AiQualifyButton({ leadId, configured }: { leadId: string; configured: boolean }) {
-  if (!configured) return <span title="Set ANTHROPIC_API_KEY to enable" className="inline-flex h-[38px] cursor-not-allowed items-center gap-1.5 rounded-lg border border-line px-3.5 text-sm text-faint"><Sparkles className="size-4" />AI qualify (needs API key)</span>;
+  if (!configured) return <span title="Connect an AI provider (Integrations) to enable" className="inline-flex h-[38px] cursor-not-allowed items-center gap-1.5 rounded-lg border border-line px-3.5 text-sm text-faint"><Sparkles className="size-4" />AI qualify (needs API key)</span>;
   return (
     <ActionForm action={aiQualifyAction}>
       <input type="hidden" name="id" value={leadId} />

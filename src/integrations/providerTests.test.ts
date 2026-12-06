@@ -213,3 +213,41 @@ describe("secret handling", () => {
     expect(a).not.toContain("sk-ant");
   });
 });
+
+describe("Free AI (OpenAI-compatible, Groq default)", () => {
+  const env = { ...SESSION, FREE_AI_API_KEY: "gsk_" + "a".repeat(40) };
+  const models = (ids: string[]) => ({ status: 200, body: { object: "list", data: ids.map((id) => ({ id })) } });
+  it("lists models with a bearer key (GET only) and connects when the default model is there", async () => {
+    const { f, calls } = fake({ "api.groq.com/openai/v1/models": models(["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]) });
+    const r = await runProviderTest("free_ai", env, f);
+    expect(r).toMatchObject({ ok: true, kind: "ok", warnings: [] });
+    expect(calls[0].headers.authorization).toBe(`Bearer ${env.FREE_AI_API_KEY}`);
+    expect(calls[0].method).toBeUndefined();
+  });
+  it("warns about picker models the key can't use", async () => {
+    const { f } = fake({ "/models": models(["openai/gpt-oss-120b", "llama-3.1-8b-instant"]) });
+    const r = await runProviderTest("free_ai", env, f);
+    expect(r.ok).toBe(true);
+    expect(r.warnings[0]).toContain("llama-3.3-70b-versatile");
+  });
+  it("default model missing → not Connected, suggests FREE_AI_MODEL", async () => {
+    const { f } = fake({ "generativelanguage.googleapis.com": models(["models/gemini-flash-latest"]) });
+    const r = await runProviderTest("free_ai", { ...env, FREE_AI_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/" }, f);
+    expect(r).toMatchObject({ ok: false, kind: "not_found" });
+    expect(r.detail).toContain("gemini-flash-latest");
+  });
+  it("FREE_AI_MODEL override is what gets checked", async () => {
+    const { f } = fake({ "/models": models(["models/gemini-flash-latest"]) });
+    const r = await runProviderTest("free_ai", { ...env, FREE_AI_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai", FREE_AI_MODEL: "gemini-flash-latest" }, f);
+    expect(r.ok).toBe(true);
+  });
+  it("bad key → auth; key never echoed; non-https base refused without a call", async () => {
+    const { f } = fake({ "/models": { status: 401, body: { error: { message: `Invalid API Key ${env.FREE_AI_API_KEY}` } } } });
+    const r = await runProviderTest("free_ai", env, f);
+    expect(r).toMatchObject({ ok: false, kind: "auth" });
+    expect(r.detail).not.toContain(env.FREE_AI_API_KEY);
+    const { f: f2, calls } = fake({});
+    expect((await runProviderTest("free_ai", { ...env, FREE_AI_BASE_URL: "http://evil.test/v1" }, f2)).kind).toBe("config");
+    expect(calls).toHaveLength(0);
+  });
+});

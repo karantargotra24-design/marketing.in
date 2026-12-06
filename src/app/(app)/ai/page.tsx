@@ -3,7 +3,7 @@ import { Bot, MessageSquare } from "lucide-react";
 import { asUser } from "@/db/sql";
 import { listClients } from "@/db/crm";
 import { requireStaff } from "@/services/auth";
-import { anthropicConfigured, DEFAULT_MODEL } from "@/integrations/anthropic";
+import { aiConfigured, DEFAULT_MODEL } from "@/integrations/ai";
 import { relativeTime } from "@/lib/format";
 import { Badge, Card, CardHeader, EmptyState, LinkButton, Notice, PageHeader } from "@/ui/kit";
 import { StartChat } from "./AiForms";
@@ -13,7 +13,7 @@ export const metadata = { title: "AI Center" };
 export default async function AiPage({ searchParams }: { searchParams: Promise<{ agent?: string }> }) {
   const u = await requireStaff();
   const { agent } = await searchParams;
-  const configured = anthropicConfigured();
+  const configured = aiConfigured();
   const d = await asUser(u.userId, async (tx) => ({
     agents: await tx<{ id: string; key: string; name: string; description: string | null; model: string; enabled: boolean }[]>`select id, key, name, description, model, enabled from agency.ai_agents order by created_at, name`,
     convos: await tx<{ id: string; title: string; updated_at: Date; agent: string; client: string | null; n: number }[]>`
@@ -26,7 +26,7 @@ export default async function AiPage({ searchParams }: { searchParams: Promise<{
     <>
       <PageHeader title="AI Intelligence Center" description="Specialised agents that work from your real client data: strategy, sales, support, research, content, lead qualification and workflow design."
         actions={u.role === "owner" ? <LinkButton href="/ai/agents">Configure agents</LinkButton> : undefined} />
-      {!configured && <div className="mb-4"><Notice tone="warn"><strong>Requires API credentials.</strong> Set <code>ANTHROPIC_API_KEY</code> on the server to get replies (default model {DEFAULT_MODEL}). Everything else here works and is saved. See <Link href="/integrations" className="underline">Integrations</Link>.</Notice></div>}
+      {!configured && <div className="mb-4"><Notice tone="warn"><strong>Requires an AI connection.</strong> Set <code>FREE_AI_API_KEY</code> (free open-source models, default {DEFAULT_MODEL.replace("free:", "")}) or <code>ANTHROPIC_API_KEY</code> on the server to get replies. Everything else here works and is saved. See <Link href="/integrations" className="underline">Integrations</Link>.</Notice></div>}
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-4">
           <Card><CardHeader title="New conversation" /><div className="p-5">

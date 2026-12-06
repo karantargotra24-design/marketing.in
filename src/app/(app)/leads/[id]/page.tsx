@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { asUser } from "@/db/sql";
 import { getClient, getLead, listActivities, listCalls, listStaff, listStages, listTasks } from "@/db/crm";
 import { requireStaff } from "@/services/auth";
-import { anthropicConfigured } from "@/integrations/anthropic";
+import { aiConfigured } from "@/integrations/ai";
 import { formatDateTime, formatINR, relativeTime } from "@/lib/format";
 import { Avatar, Badge, Card, CardHeader, PageHeader, ScoreBadge, SOURCE_LABELS, cx } from "@/ui/kit";
 import { ConfirmSubmit } from "@/ui/forms";
@@ -42,7 +42,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader back={{ href: "/leads", label: "Leads" }} title={lead.name}
         description={<><Link href={`/clients/${lead.client_id}`} className="hover:underline">{lead.client_name}</Link> · {SOURCE_LABELS[lead.source]} · added {relativeTime(lead.created_at)}</>}
-        actions={<><AiQualifyButton leadId={lead.id} configured={anthropicConfigured()} /><LogCallModal leadId={lead.id} />
+        actions={<><AiQualifyButton leadId={lead.id} configured={aiConfigured()} /><LogCallModal leadId={lead.id} />
           {lead.phone && <a href={`https://wa.me/${lead.phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-[38px] items-center rounded-lg bg-ink px-3.5 text-sm font-medium text-surface hover:opacity-90">Open WhatsApp</a>}</>} />
 
       <Card className="mb-4 p-1.5">

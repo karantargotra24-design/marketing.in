@@ -3,11 +3,10 @@ import { DISABLED_DETAIL, isProviderDisabled } from "@/integrations/state";
 import type { Tx } from "@/db/sql";
 import { featureBlock } from "@/services/entitlements";
 import { addActivity } from "@/db/crm";
-import { anthropicConfigured, chat, type ChatTurn } from "@/integrations/anthropic";
+import { AI_SETUP_HINT, aiConfigured, chat, DEFAULT_MODEL, modelConfigured, type ChatTurn } from "@/integrations/ai";
 import { formatINR } from "@/lib/format";
 import { DEFAULT_AGENTS } from "./aiAgents";
-import { DEFAULT_AGENT_MODEL } from "@/lib/aiModels";
-import { DEFAULT_MODEL } from "@/integrations/anthropic";
+import { DEFAULT_AGENT_MODEL, providerOf } from "@/lib/aiModels";
 
 /** Creates the default agents for an agency if it has none (idempotent). */
 export async function ensureDefaultAgents(tx: Tx, agencyId: string) {
@@ -44,16 +43,17 @@ export async function runAgentChat(tx: Tx, input: { agencyId: string; conversati
   const history = await tx<{ role: "user" | "assistant" | "error"; content: string }[]>`
     select role, content from agency.ai_messages where conversation_id = ${input.conversationId} order by created_at desc limit 30`;
   const turns: ChatTurn[] = history.reverse().filter((m) => m.role !== "error").map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
-  if (await isProviderDisabled(input.agencyId, "anthropic", tx)) {
-    await tx`insert into agency.ai_messages (agency_id, conversation_id, role, content) values (${input.agencyId}, ${input.conversationId}, 'error', ${DISABLED_DETAIL.anthropic})`;
-    return { ok: false as const, error: DISABLED_DETAIL.anthropic, retryable: false };
+  const provider = providerOf(input.model);
+  if (await isProviderDisabled(input.agencyId, provider, tx)) {
+    await tx`insert into agency.ai_messages (agency_id, conversation_id, role, content) values (${input.agencyId}, ${input.conversationId}, 'error', ${DISABLED_DETAIL[provider]})`;
+    return { ok: false as const, error: DISABLED_DETAIL[provider], retryable: false };
   }
   const ctx = input.clientId ? await clientContext(tx, input.clientId) : "";
   const system = ctx ? `${input.systemPrompt}\n\n${ctx}` : input.systemPrompt;
   const res = await chat(system, turns, { model: input.model });
   if (res.ok) {
     await tx`insert into agency.ai_messages (agency_id, conversation_id, role, content, provider, model, tokens_in, tokens_out, duration_ms)
-             values (${input.agencyId}, ${input.conversationId}, 'assistant', ${res.text}, 'anthropic', ${res.model}, ${res.tokensIn}, ${res.tokensOut}, ${res.durationMs})`;
+             values (${input.agencyId}, ${input.conversationId}, 'assistant', ${res.text}, ${res.provider}, ${res.model}, ${res.tokensIn}, ${res.tokensOut}, ${res.durationMs})`;
   } else {
     await tx`insert into agency.ai_messages (agency_id, conversation_id, role, content) values (${input.agencyId}, ${input.conversationId}, 'error', ${res.error})`;
   }
@@ -63,11 +63,12 @@ export async function runAgentChat(tx: Tx, input: { agencyId: string; conversati
 
 /** Lead qualification agent: writes its assessment to the lead's timeline. */
 export async function qualifyLeadWithAi(tx: Tx, agencyId: string, leadId: string): Promise<{ ok: true } | { ok: false; configured: boolean; error: string }> {
-  if (!anthropicConfigured()) return { ok: false, configured: false, error: "AI not connected (ANTHROPIC_API_KEY)" };
-  if (await isProviderDisabled(agencyId, "anthropic", tx)) return { ok: false, configured: true, error: DISABLED_DETAIL.anthropic };
+  if (!aiConfigured()) return { ok: false, configured: false, error: `AI not connected. ${AI_SETUP_HINT}` };
   const [agent] = await tx<{ system_prompt: string; model: string; enabled: boolean }[]>`
     select system_prompt, model, enabled from agency.ai_agents where agency_id = ${agencyId} and key = 'lead_qualifier'`;
   if (!agent?.enabled) return { ok: false, configured: true, error: "Lead Qualification Agent is disabled" };
+  if (!modelConfigured(agent.model)) return { ok: false, configured: false, error: `The Lead Qualification Agent uses ${agent.model}, whose provider is not connected. ${AI_SETUP_HINT}` };
+  if (await isProviderDisabled(agencyId, providerOf(agent.model), tx)) return { ok: false, configured: true, error: DISABLED_DETAIL[providerOf(agent.model)] };
   const [l] = await tx<{ client_id: string; name: string; source: string; city: string | null; interest: string | null; budget: number | null; score: number; stage: string | null }[]>`
     select l.client_id, l.name, l.source, l.city, l.interest, l.budget, l.score, s.label as stage
       from agency.leads l left join agency.pipeline_stages s on s.id = l.stage_id where l.id = ${leadId} and l.agency_id = ${agencyId}`;

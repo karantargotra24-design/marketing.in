@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { asUser } from "@/db/sql";
 import { requireStaff } from "@/services/auth";
-import { anthropicConfigured } from "@/integrations/anthropic";
+import { aiConfigured } from "@/integrations/ai";
 import { formatDateTime } from "@/lib/format";
 import { Badge, Notice, PageHeader, cx } from "@/ui/kit";
 import { ConfirmSubmit } from "@/ui/forms";
@@ -21,12 +21,12 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
     return { c, msgs };
   });
   if (!d) notFound();
-  const configured = anthropicConfigured();
+  const configured = aiConfigured();
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader back={{ href: "/ai", label: "AI Center" }} title={d.c.title} description={<>{d.c.agent}{d.c.client && <> · context: <strong>{d.c.client}</strong></>}</>}
         actions={<form action={deleteConversationAction}><input type="hidden" name="id" value={id} /><ConfirmSubmit message="Delete this conversation?">Delete</ConfirmSubmit></form>} />
-      {!configured && <div className="mb-4"><Notice tone="warn">Requires API credentials: set ANTHROPIC_API_KEY to get replies.</Notice></div>}
+      {!configured && <div className="mb-4"><Notice tone="warn">Requires an AI connection: set FREE_AI_API_KEY (free open-source models) or ANTHROPIC_API_KEY to get replies.</Notice></div>}
       <ol className="flex flex-col gap-5 pb-4">
         {d.msgs.map((m) => (
           <li key={m.id} className={cx("flex", m.role === "user" ? "justify-end" : "justify-start")}>

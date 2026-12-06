@@ -7,7 +7,7 @@ import { asUser } from "@/db/sql";
 import { audit } from "@/db/audit";
 import { requireOwner, requireStaff } from "@/services/auth";
 import { runAgentChat } from "@/services/aiService";
-import { anthropicConfigured } from "@/integrations/anthropic";
+import { AI_SETUP_HINT, aiConfigured } from "@/integrations/ai";
 import { rateLimit } from "@/lib/rateLimit";
 import { fail, ok, type ActionState } from "@/lib/actionState";
 import { AI_MODEL_IDS } from "@/lib/aiModels";
@@ -23,7 +23,7 @@ export async function startConversationAction(_: ActionState, fd: FormData): Pro
     await tx`insert into agency.ai_messages (agency_id, conversation_id, role, content) values (${u.agencyId}, ${c.id}, 'user', ${p.data.message})`;
     return c.id;
   });
-  if (anthropicConfigured()) await reply(u.userId, u.agencyId, id);
+  if (aiConfigured()) await reply(u.userId, u.agencyId, id);
   redirect(`/ai/${id}`);
 }
 
@@ -42,7 +42,7 @@ export async function sendMessageAction(_: ActionState, fd: FormData): Promise<A
   const id = z.string().uuid().parse(fd.get("id"));
   const message = String(fd.get("message") ?? "").trim().slice(0, 8000);
   if (!message) return fail("Write a message");
-  if (!anthropicConfigured()) return fail("AI is not connected. Set ANTHROPIC_API_KEY on the server (Integrations page).");
+  if (!aiConfigured()) return fail(`AI is not connected. ${AI_SETUP_HINT}`);
   const rl = rateLimit(`ai:${u.userId}`, 20, 60_000);
   if (!rl.ok) return fail(`Slow down: try again in ${rl.retryAfterSec}s`);
   await asUser(u.userId, (tx) => tx`insert into agency.ai_messages (agency_id, conversation_id, role, content) values (${u.agencyId}, ${id}, 'user', ${message})`);
