@@ -141,8 +141,8 @@ export async function deleteLead(tx: Tx, id: string) {
 export async function rescoreLead(tx: Tx, id: string) {
   const [l] = await tx<{ source: string; phone: string | null; email: string | null; budget: number | null; interest: string | null;
     created_at: Date; last_contacted_at: Date | null; kind: "open" | "won" | "lost" | null; position: number | null; stage_count: number;
-    engagements: number; outcomes: string[] | null }[]>`
-    select l.source, l.phone, l.email, l.budget, l.interest, l.created_at, l.last_contacted_at, s.kind, s.position,
+    engagements: number; outcomes: string[] | null; custom: Record<string, unknown> | null; tags: string[] | null }[]>`
+    select l.source, l.custom, l.tags, l.phone, l.email, l.budget, l.interest, l.created_at, l.last_contacted_at, s.kind, s.position,
       (select count(*) from agency.pipeline_stages x where x.client_id = l.client_id)::int as stage_count,
       (select count(*) from agency.activities a where a.lead_id = l.id and a.type in ('call','whatsapp','email','meeting'))::int as engagements,
       (select array_agg(c.outcome) from agency.calls c where c.lead_id = l.id and c.outcome is not null) as outcomes
@@ -151,7 +151,7 @@ export async function rescoreLead(tx: Tx, id: string) {
   const r = scoreLead({
     source: l.source, phone: l.phone, email: l.email, budget: l.budget, interest: l.interest, createdAt: l.created_at,
     lastContactedAt: l.last_contacted_at, stageKind: l.kind, stagePosition: l.position, stageCount: l.stage_count,
-    engagements: l.engagements, callOutcomes: l.outcomes ?? [],
+    engagements: l.engagements, callOutcomes: l.outcomes ?? [], custom: l.custom, tags: l.tags,
   });
   await tx`update agency.leads set score = ${r.score}, score_reasons = ${tx.json(r.reasons as never)} where id = ${id}`;
   return r;

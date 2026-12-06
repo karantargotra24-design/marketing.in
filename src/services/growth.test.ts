@@ -20,6 +20,16 @@ describe("scoreLead", () => {
     expect(r.score).toBe(0);
     expect(r.grade).toBe("cold");
   });
+  it("adds buying-timeline, high-value and repeat-enquiry points from form answers", () => {
+    const base = { source: "meta_ads", phone: "+919596850576", interest: "PPF", createdAt: new Date(now.getTime() - 3600e3) };
+    const week = scoreLead({ ...base, custom: { timeline: "This week", ppf_coverage: "Full-body PPF" }, tags: ["repeat-enquiry"] }, now);
+    expect(week.reasons.map((r) => r.label)).toEqual(expect.arrayContaining(["Ready to buy this week", "High-value requirement", "Enquired more than once"]));
+    expect(week.grade).toBe("hot");
+    expect(scoreLead({ ...base, custom: { timeline: "Within 15 days" } }, now).reasons.some((r) => r.label === "Buying within 15 days" && r.points === 12)).toBe(true);
+    expect(scoreLead({ ...base, custom: { timeline: "Within 30 days" } }, now).reasons.some((r) => r.points === 5 && r.label.includes("30"))).toBe(true);
+    const exploring = scoreLead({ ...base, custom: { timeline: "Just exploring", car_type: "Sedan or hatchback" } }, now);
+    expect(exploring.reasons.some((r) => /buy|High-value/.test(r.label))).toBe(false);
+  });
   it("zeroes lost leads", () => {
     expect(scoreLead({ source: "referral", phone: "9876543210", createdAt: now, stageKind: "lost" }, now).score).toBe(0);
   });

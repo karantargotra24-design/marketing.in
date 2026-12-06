@@ -6,8 +6,27 @@ export type ScoreInput = {
   source: string; phone?: string | null; email?: string | null; budget?: number | null; interest?: string | null;
   createdAt: Date; lastContactedAt?: Date | null; stageKind?: "open" | "won" | "lost" | null; stagePosition?: number | null;
   stageCount?: number | null; engagements?: number; callOutcomes?: string[];
+  /** Form answers (custom fields) and tags: used for buying timeline, high-value intent and repeat enquiries. */
+  custom?: Record<string, unknown> | null; tags?: string[] | null;
 };
 export type ScoreResult = { score: number; grade: "hot" | "warm" | "cold"; reasons: { label: string; points: number }[] };
+
+/** Buying timeline answers, matched on any custom field whose key mentions timeline/timeframe/when. */
+const TIMELINE_RULES: { re: RegExp; label: string; points: number }[] = [
+  { re: /\b(today|immediate|asap|this week|within (a|one|1|7) (week|days?))\b/i, label: "Ready to buy this week", points: 20 },
+  { re: /\b(15 days|two weeks|2 weeks|fortnight)\b/i, label: "Buying within 15 days", points: 12 },
+  { re: /\b(30 days|this month|one month|1 month)\b/i, label: "Buying within 30 days", points: 5 },
+];
+const HIGH_VALUE = /\b(luxury|full[- ]body|premium)\b/i;
+
+export function timelinePoints(custom: Record<string, unknown> | null | undefined) {
+  for (const [k, v] of Object.entries(custom ?? {})) {
+    if (!/timeline|timeframe|when|purchase_time|buying/i.test(k) || typeof v !== "string") continue;
+    const rule = TIMELINE_RULES.find((r) => r.re.test(v));
+    if (rule) return rule;
+  }
+  return null;
+}
 
 const SOURCE_POINTS: Record<string, number> = {
   referral: 20, walk_in: 20, phone_call: 16, website: 14, google_ads: 14, whatsapp: 14,
@@ -23,6 +42,11 @@ export function scoreLead(i: ScoreInput, now = new Date()): ScoreResult {
   if (i.email) add("Email provided", 5);
   if (i.budget && i.budget > 0) add("Budget shared", 10);
   if (i.interest) add("Specific interest", 8);
+  const tl = timelinePoints(i.custom);
+  if (tl) add(tl.label, tl.points);
+  const answers = [i.interest, ...Object.values(i.custom ?? {})].filter((v): v is string => typeof v === "string");
+  if (answers.some((v) => HIGH_VALUE.test(v))) add("High-value requirement", 10);
+  if ((i.tags ?? []).includes("repeat-enquiry")) add("Enquired more than once", 10);
 
   const ageH = (now.getTime() - i.createdAt.getTime()) / 36e5;
   if (ageH <= 24) add("New in last 24h", 10); else if (ageH <= 72) add("New in last 3 days", 5);
