@@ -1,6 +1,6 @@
 # Backup and recovery
 
-**Updated:** 30 Nov 2026 · **Applies to:** staging now, and production on `os.scapemedia.in` after approval.
+**Updated:** 7 Dec 2026 · **Applies to:** staging now, and production on `os.scapemedia.in` after approval.
 Earlier detail: BACKUP_AND_CONTINUITY.md, BACKUP_AND_RECOVERY_VERIFICATION.md.
 
 ## What is backed up, and how
@@ -10,7 +10,8 @@ Earlier detail: BACKUP_AND_CONTINUITY.md, BACKUP_AND_RECOVERY_VERIFICATION.md.
 | **Application code** | GitHub `karantargotra24-design/marketing.in`, branch `ccr-f9efde9b-s15aac`, pushed after every change | ✅ |
 | **Deployments** | Every Hostinger build is versioned; any earlier build or commit can be redeployed (ROLLBACK.md) | ✅ |
 | **Database schema** | 10 migrations in `supabase/migrations`, recorded in `public.scapeos_migrations` | ✅ Rebuilt from scratch on every local test run |
-| **Workspace data** | **Settings → System → Download backup** (owner only): a gzip JSON snapshot of the whole workspace | ✅ Verified (below) |
+| **Workspace data (automatic)** | Daily, by the scheduler: one gzip JSON snapshot per workspace in `~/growth-os-backups` on the Hostinger account (outside the website folder, not web-reachable; folder 0700, files 0600). Newest 14 kept. Listed in **Settings → System → Backup** with Download and **Back up now** | ✅ Verified locally (12 checks) and on staging |
+| **Workspace data (manual)** | **Settings → System → Download a fresh copy** (owner only) | ✅ Verified (below) |
 | **Database login** | `supabase/roles/growthos_app.sql` (recreate with a new password) | ✅ |
 | **Secrets** | Hostinger environment variables only. Keep a copy in your password manager | Owner |
 | **DNS** | Zone export `docs/backup/dns-scapemedia.in.json`, plus Hostinger's own DNS snapshots | ✅ |
@@ -33,7 +34,7 @@ Earlier detail: BACKUP_AND_CONTINUITY.md, BACKUP_AND_RECOVERY_VERIFICATION.md.
 > - Downloads are limited to 3 per hour and recorded in the audit log.
 
 ## Routine (until a paid backup plan exists)
-1. **Weekly**, and before every deployment or migration: Settings → System → **Download backup**.
+1. Daily copies are automatic. **Weekly**, download the newest one from Settings → System and keep it off the server (the server copies are lost if the hosting account is). Also before every migration.
 2. Keep the last 4 weekly files plus the last pre-deployment file.
 3. **Monthly:** run the restore drill below against a scratch database.
 
