@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ActionForm, Modal, SubmitButton } from "@/ui/forms";
 import { Field } from "@/ui/kit";
 import { LIMITS, LIMIT_KEYS, MODULES, MODULE_KEYS, type LimitKey, type ModuleKey } from "@/lib/entitlements";
-import { assignPlanAction, saveOverrideAction, savePlanAction } from "./planActions";
+import { assignPlanAction, saveOverrideAction, savePlanAction, syncPlansToRazorpayAction } from "./planActions";
 
 export type PlanFormData = { id: string; name: string; tier: string; description: string | null; amount_paise: number; period: string; trial_days: number; grace_days: number;
   expired_policy: string; features: Record<string, unknown>; limits: Record<string, unknown>; razorpay_plan_id: string | null };
@@ -102,4 +102,12 @@ export function OverrideForm({ clientId, planFeatures, planLimits, current }: {
       <div className="flex justify-end"><SubmitButton>Save override</SubmitButton></div>
     </ActionForm>
   );
+}
+
+/** Creates the paid plans that exist only in Growth OS in Razorpay, so they can be sold as subscriptions. */
+export function SyncPlansButton({ count, mode }: { count: number; mode: string }) {
+  return <ActionForm action={syncPlansToRazorpayAction}>
+    <SubmitButton size="sm" variant="secondary" pendingText="Syncing…" disabled={count === 0}>{count ? `Sync ${count} plan${count === 1 ? "" : "s"} to Razorpay (${mode})` : `All paid plans are in Razorpay (${mode})`}</SubmitButton>
+    {count > 0 && <p className="mt-1 text-[11.5px] text-muted">Needed before a client can subscribe. Prices are fixed once synced.</p>}
+  </ActionForm>;
 }

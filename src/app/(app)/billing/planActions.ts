@@ -79,6 +79,32 @@ export async function savePlanAction(_: ActionState, fd: FormData): Promise<Acti
   return ok(rzId ? `Plan created (also in Razorpay ${razorpayMode()} mode)` : d.amount === 0 ? "Free plan created" : "Plan created (not in Razorpay yet: connect Razorpay to collect recurring payments)");
 }
 
+/** Plans made before Razorpay was connected exist only here; this creates each active paid one in Razorpay so it can be sold as a subscription. */
+export async function syncPlansToRazorpayAction(): Promise<ActionState> {
+  const u = await requireOwner();
+  if (!(await razorpayReady(u.agencyId))) return fail("Connect Razorpay first (keys set and switched on in Integrations)");
+  const plans = await asUser(u.userId, (tx) => tx<{ id: string; name: string; amount_paise: number; period: string }[]>`
+    select id, name, amount_paise, period from agency.billing_plans where active and amount_paise >= 100 and razorpay_plan_id is null order by amount_paise`);
+  if (!plans.length) return ok("All paid plans are already in Razorpay");
+  let done = 0;
+  for (const p of plans) {
+    try {
+      const rzId = await createRazorpayPlan({ name: p.name, amountPaise: Number(p.amount_paise), period: p.period });
+      await asUser(u.userId, async (tx) => {
+        await tx`update agency.billing_plans set razorpay_plan_id = ${rzId} where id = ${p.id} and razorpay_plan_id is null`;
+        await audit(tx, u, "billing.plan.sync", "billing_plan", p.id, { mode: razorpayMode() });
+      });
+      done++;
+    } catch (e) {
+      await log.error("billing.plan.sync", e, { agencyId: u.agencyId, plan: p.id });
+      revalidatePath("/billing");
+      return fail(`${done} synced; "${p.name}" failed: ${e instanceof Error ? e.message : "Razorpay error"}`);
+    }
+  }
+  revalidatePath("/billing");
+  return ok(`${done} plan${done === 1 ? "" : "s"} created in Razorpay (${razorpayMode()} mode). Prices are now fixed; make a new plan to change one.`);
+}
+
 /** One click: the suggested Free Trial / Starter / Growth / Professional / Enterprise catalogue (editable afterwards). Local only. */
 export async function createStarterPlansAction(): Promise<void> {
   const u = await requireOwner();

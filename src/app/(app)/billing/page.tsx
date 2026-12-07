@@ -6,7 +6,7 @@ import { razorpayConfigured, razorpayMode } from "@/services/billing";
 import { formatDate, formatDateTime, formatINR } from "@/lib/format";
 import { Badge, Card, CardHeader, EmptyState, Notice, PageHeader, Stat } from "@/ui/kit";
 import { InvoiceModal, SubscriptionModal } from "./BillingForms";
-import { PlanEditor, type PlanFormData } from "./PlanForms";
+import { PlanEditor, SyncPlansButton, type PlanFormData } from "./PlanForms";
 import { archivePlanAction, createStarterPlansAction } from "./planActions";
 import { asSystem } from "@/db/sql";
 import { loadAccess } from "@/services/entitlements";
@@ -49,6 +49,8 @@ export default async function BillingPage() {
   const activePlans = d.plans.filter((p) => p.active);
   const missingTiers = STARTER_PLANS.filter((t) => !activePlans.some((p) => p.tier === t.tier)).map((t) => t.name);
   const connected = razorpayConfigured();
+  const paidPlans = activePlans.filter((p) => p.amount_paise >= 100);
+  const unsynced = paidPlans.filter((p) => !p.razorpay_plan_id).length;
   const clientOpts = d.clients.map((c) => ({ id: c.id, name: c.name }));
   const outstanding = d.invoices.filter((i) => i.status === "issued" || i.status === "draft").reduce((s, i) => s + i.amount_paise, 0) / 100;
   return (
@@ -82,6 +84,7 @@ export default async function BillingPage() {
             <ul className="divide-y divide-line text-[13px]">{d.plans.length === 0 && <li className="px-5 py-4 text-muted">{owner ? "No plans yet." : "The Super Admin creates plans."}</li>}
               {owner && missingTiers.length > 0 && <li className="px-5 py-3"><form action={createStarterPlansAction}><button className="rounded-lg border border-line px-3 py-1.5 text-[12.5px] hover:bg-surface-2">Add suggested plans ({missingTiers.join(", ")})</button></form>
                 <p className="mt-1 text-[11.5px] text-muted">Suggested prices and contents; edit them freely afterwards.</p></li>}
+              {owner && connected && paidPlans.length > 0 && <li className="px-5 py-3"><SyncPlansButton count={unsynced} mode={razorpayMode()} /></li>}
               {d.plans.map((p) => {
                 const n = MODULE_KEYS.filter((k) => p.features[k] === true).length;
                 const subs = rows.filter((r) => r.planId === p.id).length;

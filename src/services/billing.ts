@@ -38,7 +38,10 @@ export async function createPaymentLink(p: { amountPaise: number; description: s
 }
 
 type RzEvent = { event?: string; payload?: { subscription?: { entity?: { id?: string; status?: string; current_end?: number } };
-  payment_link?: { entity?: { id?: string; status?: string } }; payment?: { entity?: { id?: string; error_description?: string } } } };
+  payment_link?: { entity?: { id?: string; status?: string } }; payment?: { entity?: { id?: string; amount?: number; status?: string; error_description?: string } } } };
+
+/** Receipt line for a recurring charge; carries the Razorpay payment id so a charge is recorded once even if Razorpay re-sends it under a new event id. */
+export const chargeDescription = (planName: string, paymentId: string) => `${planName}: subscription payment (${paymentId})`.slice(0, 300);
 const SUB_STATUS = new Set(["created", "authenticated", "active", "pending", "halted", "cancelled", "completed", "paused", "expired"]);
 const LINK_STATUS: Record<string, string> = { paid: "paid", partially_paid: "partially_paid", expired: "expired", cancelled: "cancelled" };
 
@@ -54,6 +57,16 @@ export async function processRazorpayEvent(eventId: string, e: RzEvent): Promise
       const rows = await tx<{ agency_id: string }[]>`update agency.client_subscriptions set status = ${sub.status},
           current_end = ${sub.current_end ? new Date(sub.current_end * 1000) : null} where razorpay_subscription_id = ${sub.id} returning agency_id`;
       result = rows.length ? `subscription → ${sub.status}` : "unknown subscription"; agencyId = rows[0]?.agency_id ?? null;
+      // Each successful charge (first and renewals) becomes a paid invoice, so revenue and receipts show in Billing.
+      const pay = e.payload?.payment?.entity;
+      if (e.event === "subscription.charged" && rows.length && pay?.id && (pay.amount ?? 0) >= 100) {
+        const [s] = await tx<{ agency_id: string; client_id: string; plan: string }[]>`select s.agency_id, s.client_id, p.name as plan from agency.client_subscriptions s
+          join agency.billing_plans p on p.id = s.plan_id where s.razorpay_subscription_id = ${sub.id} limit 1`;
+        const desc = chargeDescription(s.plan, pay.id);
+        const [dup] = await tx`select 1 from agency.invoices where agency_id = ${s.agency_id} and description = ${desc}`;
+        if (!dup) await tx`insert into agency.invoices (agency_id, client_id, description, amount_paise, status, paid_at) values (${s.agency_id}, ${s.client_id}, ${desc}, ${pay.amount!}, 'paid', now())`;
+        result += dup ? " · charge already recorded" : ` · charge ₹${(pay.amount! / 100).toFixed(2)} recorded`;
+      }
     } else if (e.event?.startsWith("payment_link.") && link?.id && link.status && LINK_STATUS[link.status]) {
       const st = LINK_STATUS[link.status];
       const rows = await tx<{ agency_id: string }[]>`update agency.invoices set status = ${st}, paid_at = ${st === "paid" ? tx`now()` : tx`paid_at`}

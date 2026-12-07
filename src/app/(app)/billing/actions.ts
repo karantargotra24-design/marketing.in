@@ -21,7 +21,7 @@ export async function createSubscriptionAction(_: ActionState, fd: FormData): Pr
   if (!(await razorpayReady(u.agencyId))) return fail("Subscriptions need Razorpay connected and switched on (Integrations)");
   const res = await asUser(u.userId, async (tx) => {
     const [plan] = await tx<{ razorpay_plan_id: string | null; period: string }[]>`select razorpay_plan_id, period from agency.billing_plans where id = ${p.data.planId}`;
-    if (!plan?.razorpay_plan_id) return "Plan is not synced to Razorpay. Recreate it after connecting Razorpay.";
+    if (!plan?.razorpay_plan_id) return "This plan is not in Razorpay yet. Use \"Sync plans to Razorpay\" on the Billing page first.";
     const [sub] = await tx<{ id: string }[]>`insert into agency.client_subscriptions (agency_id, client_id, plan_id) values (${u.agencyId}, ${p.data.clientId}, ${p.data.planId}) returning id`;
     const count = Math.max(1, Math.round(p.data.months / (plan.period === "yearly" ? 12 : plan.period === "quarterly" ? 3 : 1)));
     const rz = await createRazorpaySubscription({ planRazorpayId: plan.razorpay_plan_id, totalCount: count, clientId: p.data.clientId, subscriptionId: sub.id });
