@@ -21,7 +21,7 @@ type Fetch = typeof fetch;
 export const PROVIDER_ENV: Record<string, { required: string[]; optional: string[] }> = {
   free_ai: { required: ["FREE_AI_API_KEY"], optional: ["FREE_AI_BASE_URL", "FREE_AI_MODEL"] },
   anthropic: { required: ["ANTHROPIC_API_KEY"], optional: [] },
-  whatsapp: { required: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], optional: ["META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_INBOUND_CLIENT_ID"] },
+  whatsapp: { required: ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], optional: ["META_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_INBOUND_CLIENT_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID"] },
   email: { required: ["EMAIL_FROM"], optional: ["SMTP_USER", "SMTP_PASSWORD", "SMTP_HOST", "SMTP_PORT", "RESEND_API_KEY", "RESEND_WEBHOOK_SECRET"] },
   meta_ads: { required: ["META_ACCESS_TOKEN"], optional: [] },
   google_ads: { required: ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"], optional: ["GOOGLE_ADS_LOGIN_CUSTOMER_ID"] },

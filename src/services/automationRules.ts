@@ -6,6 +6,7 @@ export const TRIGGERS = {
   "call.logged": "A call is logged on a lead",
   "lead.stale": "A lead has had no contact for N days (checked by the scheduler)",
   "task.overdue": "A task passes its due time (checked by the scheduler)",
+  "whatsapp.received": "A contact sends a WhatsApp message",
 } as const;
 export type Trigger = keyof typeof TRIGGERS;
 

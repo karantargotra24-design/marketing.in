@@ -13,7 +13,7 @@ where n.nspname = 'agency' and c.relkind = 'r';
 -- 32 | 32
 ```
 
-- **33 tables, 33 with RLS enabled** (`meta_lead_events` added in migration `20261205000001`; select for staff of its own agency only, no client or anon access).
+- **43 tables, 43 with RLS enabled** (`meta_lead_events` added in `20261205000001`; appointments/lead_forms/client_entitlements in later migrations; the 7 WhatsApp tables below in `20261208000001`). Checked by `supabase/tests/rls_catalog.sql`.
 - The Phase 2 report draft said "31"; that was a counting error in the prose, corrected before commit `a20ce34`.
 - `supabase/tests/rls_catalog.sql` now **fails automatically** if the table count changes without this audit being updated, or if any table:
   - lacks RLS,
@@ -66,6 +66,13 @@ where n.nspname = 'agency' and c.relkind = 'r';
 | 31 | tasks | ✅ | staff | staff | client/lead/assignee guards | none |
 | 32 | voice_agents | ✅ | staff | staff | client guard | **F1** client could read call scripts → **fixed** |
 | 33 | meta_lead_events | ✅ | staff (own agency) | server only (webhook) | agency/client FKs | added 5 Dec (Meta Lead Ads idempotency; no lead content stored) |
+| 34 | whatsapp_settings | ✅ | staff (own agency) | owner only | agency_id, agency lock | added 8 Dec: test/production mode, test recipients |
+| 35 | conversation_state | ✅ | staff | staff | agency_id + client/lead guard | added 8 Dec: unread, assignment, open/closed |
+| 36 | conversation_notes | ✅ | staff | staff | agency_id + client/lead guard | added 8 Dec: internal notes, never sent |
+| 37 | message_status_events | ✅ | staff | staff (server writes) | agency_id, message FK | added 8 Dec: delivery status history |
+| 38 | webhook_events | ✅ | owner | server only | agency_id (nullable) | added 8 Dec: idempotency + health, counts only, no message text |
+| 39 | whatsapp_templates | ✅ | staff | owner only (server sync) | agency_id | added 8 Dec |
+| 40 | ai_reply_suggestions | ✅ | staff | staff | agency_id + client/lead guard | added 8 Dec: AI drafts, sent only after a person approves |
 
 **Remediation:** migration `20261201000001_rls_hardening.sql` (policies only, no data changes).
 

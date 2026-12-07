@@ -5,6 +5,7 @@ import { runScheduledChecks } from "@/services/automationEngine";
 import { syncAllAds } from "@/services/adsSync";
 import { verifyAllIntegrations, verifyChangedCredentials } from "@/integrations/record";
 import { runScheduledBackups } from "@/services/backupStore";
+import { pruneWebhookEvents } from "@/services/whatsapp";
 
 /**
  * Scheduler hook: POST every 15 min with `Authorization: Bearer $CRON_SECRET`.
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
   const ads = await periodic("ads.sync", 6 * 3600e3, () => syncAllAds(budget));
   const integrations = await periodic("integrations.verify", 24 * 3600e3, () => verifyAllIntegrations(budget));
   const backup = await periodic("backup.auto", 24 * 3600e3, () => runScheduledBackups(budget - 10_000));
+  await periodic("webhooks.prune", 24 * 3600e3, pruneWebhookEvents);
   await asSystem((tx) => tx`delete from agency.sessions where expires_at < now()`);
   return Response.json({ ok: true, automations, changed, ads, integrations, backup: "error" in backup ? backup : { skipped: (backup as { skipped?: string }).skipped, bytes: (backup as { bytes?: number }).bytes }, ms: Date.now() - started });
 }

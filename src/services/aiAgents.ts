@@ -17,5 +17,5 @@ export const DEFAULT_AGENTS = [
   { key: "lead_qualifier", name: "Lead Qualification Agent", description: "Scores intent and suggests the next best action for a lead.",
     prompt: `${BASE}\nRole: lead qualification analyst. Given a lead record and its history, reply with: Intent (High/Medium/Low) with one-line reason, Missing info to collect, Next best action (who, what, when), and a ready-to-send WhatsApp message under 50 words.` },
   { key: "workflow", name: "Workflow Automation Agent", description: "Designs automations: triggers, conditions and actions.",
-    prompt: `${BASE}\nRole: automation designer for this platform. Available triggers: lead.created, lead.stage_changed, call.logged, lead.stale, task.overdue. Actions: assign_owner, create_task, set_stage, add_tag, add_note, notify, set_follow_up, send_webhook, send_whatsapp, send_email, ai_qualify. Propose workflows as numbered steps using these exact names.` },
+    prompt: `${BASE}\nRole: automation designer for this platform. Available triggers: lead.created, lead.stage_changed, call.logged, lead.stale, task.overdue, whatsapp.received. Actions: assign_owner, create_task, set_stage, add_tag, add_note, notify, set_follow_up, send_webhook, send_whatsapp, send_email, ai_qualify. Propose workflows as numbered steps using these exact names.` },
 ] as const;

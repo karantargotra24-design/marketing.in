@@ -5,7 +5,7 @@ import { requireStaff } from "@/services/auth";
 import { integrationCatalog } from "@/integrations/catalog";
 import { SWITCHABLE, type ProviderId } from "@/integrations/state";
 import { formatDateTime } from "@/lib/format";
-import { Badge, Card, Notice, PageHeader } from "@/ui/kit";
+import { Badge, Card, LinkButton, Notice, PageHeader } from "@/ui/kit";
 import { TestButton, TestWebhookForm } from "./TestButton";
 import { setIntegrationEnabledAction } from "./actions";
 
@@ -97,6 +97,7 @@ export default async function IntegrationsPage() {
                         )}
                       </div>
                     )}
+                    {i.id === "whatsapp" && <div className="mt-3"><LinkButton href="/integrations/whatsapp" size="sm" variant="secondary">Open WhatsApp settings</LinkButton></div>}
                     {owner && i.id === "outbound_webhook" && <div className="mt-3"><TestWebhookForm disabled={st === "credentials_required" || st === "disabled"} /></div>}
                   </Card>
                 );

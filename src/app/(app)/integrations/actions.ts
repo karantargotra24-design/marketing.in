@@ -27,6 +27,7 @@ export async function testIntegrationAction(_: ActionState, fd: FormData): Promi
     await audit(tx, u, "integration.test", "integration", null, { provider: id, ok: r.ok, kind: r.kind });
   });
   revalidatePath("/integrations");
+  if (id === "whatsapp") revalidatePath("/integrations/whatsapp");
   return r.ok ? ok(withWarnings(r)) : fail(r.detail);
 }
 

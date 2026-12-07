@@ -17,6 +17,12 @@ export const TEMPLATES: { key: string; name: string; description: string; trigge
   { key: "stale_rescue", name: "Stale lead rescue", description: "Daily: leads with no contact for 3+ days get a task and an AI next-step suggestion.",
     trigger: "lead.stale", conditions: [{ field: "score", op: "gte", value: "30" }],
     actions: [{ type: "create_task", title: "Re-engage stale lead", dueInHours: 4, priority: "normal" }, { type: "ai_qualify" }] },
+  { key: "wa_enquiry_followup", name: "WhatsApp enquiry → owner + follow-up", description: "When a contact without an owner messages on WhatsApp: assign an owner by rotation, tag it and set a follow-up. Sends nothing.",
+    trigger: "whatsapp.received", conditions: [{ field: "has_owner", op: "eq", value: "false" }], actions: [
+      { type: "assign_owner", mode: "round_robin" }, { type: "add_tag", tag: "whatsapp" }, { type: "set_follow_up", inHours: 1 } ] },
+  { key: "wa_onboarding_welcome", name: "WhatsApp onboarding welcome (template)", description: "New client lead with opt-in gets your approved welcome template and a check-in task. Sends only in production mode with an approved template.",
+    trigger: "lead.created", conditions: [{ field: "source", op: "neq", value: "whatsapp" }], actions: [
+      { type: "send_whatsapp", template: "welcome_onboarding", language: "en" }, { type: "create_task", title: "Onboarding check-in call", dueInHours: 24, priority: "normal" } ] },
   { key: "sheet_sync", name: "Send new leads to Google Sheets / Zapier", description: "POST each new lead to an HTTPS webhook (Apps Script, Zapier, Make).",
     trigger: "lead.created", conditions: [], actions: [{ type: "send_webhook", url: "https://example.com/replace-with-your-webhook" }] },
 ];

@@ -41,7 +41,7 @@ export function Engage({ leadId, consent, messages, waReady, emailReady, voiceRe
         {tab === "email" && (
           <ActionForm action={sendEmailAction} resetOnSuccess className="flex flex-col gap-2.5">
             <input type="hidden" name="id" value={leadId} />
-            {!emailReady && <p className="rounded-lg bg-warn-soft px-3 py-2 text-[12.5px]">Requires Resend credentials. Attempts are logged as skipped.</p>}
+            {!emailReady && <p className="rounded-lg bg-warn-soft px-3 py-2 text-[12.5px]">Requires email (SMTP) credentials. Attempts are logged as skipped.</p>}
             {!hasEmail && <p className="text-[12.5px] text-muted">This lead has no email address.</p>}
             {consent.email_opted_out_at && <p className="text-[12.5px] text-bad">Unsubscribed from email.</p>}
             <input name="subject" maxLength={200} placeholder="Subject" className="input" />
