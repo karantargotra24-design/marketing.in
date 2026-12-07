@@ -4,11 +4,12 @@ import { claimJob, runJob } from "@/lib/log";
 import { runScheduledChecks } from "@/services/automationEngine";
 import { syncAllAds } from "@/services/adsSync";
 import { verifyAllIntegrations, verifyChangedCredentials } from "@/integrations/record";
+import { runScheduledBackups } from "@/services/backupStore";
 
 /**
  * Scheduler hook: POST every 15 min with `Authorization: Bearer $CRON_SECRET`.
  * Runs automation checks and changed-credential verification every call; ad sync at most every 6 hours; full integration
- * re-verification (read-only) once a day. Each job is recorded in agency.job_runs.
+ * re-verification (read-only) and a workspace backup to the hosting disk once a day. Each job is recorded in agency.job_runs.
  * Whole run is budgeted to ~90 s because Hostinger stops requests after 120 s; unfinished work continues next run.
  */
 export async function POST(req: Request) {
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
   const changed = await runJob("integrations.changed", () => verifyChangedCredentials(budget - 30_000));
   const ads = await periodic("ads.sync", 6 * 3600e3, () => syncAllAds(budget));
   const integrations = await periodic("integrations.verify", 24 * 3600e3, () => verifyAllIntegrations(budget));
+  const backup = await periodic("backup.auto", 24 * 3600e3, () => runScheduledBackups(budget - 10_000));
   await asSystem((tx) => tx`delete from agency.sessions where expires_at < now()`);
-  return Response.json({ ok: true, automations, changed, ads, integrations, ms: Date.now() - started });
+  return Response.json({ ok: true, automations, changed, ads, integrations, backup: "error" in backup ? backup : { skipped: (backup as { skipped?: string }).skipped, bytes: (backup as { bytes?: number }).bytes }, ms: Date.now() - started });
 }

@@ -1,7 +1,7 @@
 "use client";
 import { ActionForm, Modal, SubmitButton } from "@/ui/forms";
 import { Field } from "@/ui/kit";
-import { addMemberAction, changePasswordAction, resetUserPasswordAction, updateAgencyAction } from "./actions";
+import { addMemberAction, backupNowAction, changePasswordAction, resetUserPasswordAction, updateAgencyAction } from "./actions";
 
 export function AgencyForm({ brand, footer }: { brand: string; footer: string }) {
   return (
@@ -52,4 +52,8 @@ export function PasswordForm() {
       <div className="flex justify-end"><SubmitButton>Change password</SubmitButton></div>
     </ActionForm>
   );
+}
+
+export function BackupNowButton() {
+  return <ActionForm action={backupNowAction}><SubmitButton size="sm" variant="secondary" pendingText="Backing up…">Back up now</SubmitButton></ActionForm>;
 }

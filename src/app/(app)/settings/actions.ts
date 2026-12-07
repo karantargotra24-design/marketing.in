@@ -6,7 +6,10 @@ import { cookies } from "next/headers";
 import { asSystem, asUser } from "@/db/sql";
 import { sha256 } from "@/lib/password";
 import { audit } from "@/db/audit";
-import { LOGIN_PATH, logoutEverywhere, portalForRole, requireAdmin, requireUser, SESSION_COOKIE } from "@/services/auth";
+import { LOGIN_PATH, logoutEverywhere, portalForRole, requireAdmin, requireOwner, requireUser, SESSION_COOKIE } from "@/services/auth";
+import { rateLimit } from "@/lib/rateLimit";
+import { log } from "@/lib/log";
+import { saveBackup } from "@/services/backupStore";
 import { changeOwnPassword } from "@/services/accountSetup";
 import { createLogin, resetLoginPassword, setLoginActive, setStaffRole } from "@/services/team";
 import { fail, ok, type ActionState } from "@/lib/actionState";
@@ -76,4 +79,20 @@ export async function signOutEverywhereAction() {
   const u = await requireUser();
   await logoutEverywhere(u.userId);
   redirect(LOGIN_PATH[portalForRole(u.role)]);
+}
+
+/** Owner: take an automatic-style backup now (stored on the hosting disk, listed under System). */
+export async function backupNowAction(): Promise<ActionState> {
+  const u = await requireOwner();
+  if (!rateLimit(`backup-now:${u.userId}`, 3, 60 * 60_000).ok) return fail("Three backups an hour at most. Try again later.");
+  try {
+    const r = await saveBackup(u.agencyId);
+    await asUser(u.userId, (tx) => audit(tx, u, "backup.stored", "agency", u.agencyId, { file: r.name, bytes: r.bytes }));
+    await asSystem((tx) => tx`insert into agency.job_runs (job, status, detail) values ('backup.manual', 'success', ${tx.json({ bytes: r.bytes, agency: u.agencyId } as never)})`);
+    revalidatePath("/settings");
+    return ok(`Backup saved on the server (${Math.max(1, Math.round(r.bytes / 1024))} KB).`);
+  } catch (e) {
+    await log.error("backup.now", e, { agencyId: u.agencyId });
+    return fail(`Backup failed: ${e instanceof Error ? e.message : "error"}`);
+  }
 }
