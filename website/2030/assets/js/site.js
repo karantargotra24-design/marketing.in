@@ -27,20 +27,28 @@
   });
   $('#yr').textContent = new Date().getFullYear();
 
-  /* intro: logo reveal, once per session, skipped on mobile / reduced motion */
-  const intro = $('#intro');
-  const endIntro = () => { if (!intro.isConnected) return; intro.classList.add('out'); document.documentElement.style.overflow = ''; setTimeout(() => intro.remove(), 1100); };
-  if (RM || SMALL.matches || SAVE || sessionStorage.getItem('sm_intro')) intro.remove();
+  /* intro: layered logo build, then the logo flies into the header. Once per session; off for reduced motion / data saver */
+  const intro = $('#intro'); const INTRO = 2650;
+  const endIntro = () => {
+    if (!intro.isConnected || intro.classList.contains('out')) return;
+    const lg = $('#inLg'), dest = $('.hdr .logo img');
+    if (lg && dest) { const a = lg.getBoundingClientRect(), d = dest.getBoundingClientRect(); lg.style.transform = `translate(${d.left - a.left}px,${d.top - a.top}px) scale(${d.width / a.width})`; }
+    intro.classList.add('out'); document.documentElement.style.overflow = '';
+    setTimeout(() => intro.remove(), 1000);
+  };
+  if (RM || SAVE || sessionStorage.getItem('sm_intro')) intro.remove();
   else {
     sessionStorage.setItem('sm_intro', '1');
     document.documentElement.style.overflow = 'hidden';
     $('#introSkip').tabIndex = 0; $('#introSkip').addEventListener('click', endIntro);
     requestAnimationFrame(() => intro.classList.add('go'));
     const num = $('#inNum'), t0 = performance.now();
-    const tick = t => { const k = Math.min(1, (t - t0) / 1700); num.textContent = Math.round(100 * (1 - Math.pow(1 - k, 2))); if (k < 1) requestAnimationFrame(tick); };
+    const tick = t => { const k = Math.min(1, (t - t0) / 1900); num.textContent = Math.round(100 * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
-    setTimeout(endIntro, 2300);
+    setTimeout(endIntro, INTRO - 600);
   }
+  /* scroll progress */
+  const sp = $('#sprog'); if (sp) { const up = () => { const h = document.documentElement; sp.style.transform = `scaleX(${h.scrollTop / Math.max(1, h.scrollHeight - innerHeight)})`; }; addEventListener('scroll', up, { passive: true }); up(); }
 
   /* header + menu */
   const hdr = $('#hdr'), fab = $('.wa-fab'), contact = $('#contact');
@@ -73,7 +81,7 @@
   }), { rootMargin: SMALL.matches ? '0px 100px' : '200px 400px', threshold: SMALL.matches ? .5 : .1 });
   if (!SAVE) vids.forEach(v => vObs.observe(v));
   /* hero phones: entrance after intro */
-  setTimeout(() => $('#heroPhones').classList.add('go'), $('#intro') ? 2300 : 60);
+  setTimeout(() => $('#heroPhones').classList.add('go'), $('#intro') ? INTRO - 300 : 60);
   /* hero phones: short silent loops, loaded after page load */
   const hVids = $$('.hero-phones video');
   addEventListener('load', () => { if (RM || SAVE) return; setTimeout(() => hVids.forEach(v => { loadVid(v); tryPlay(v); }), 250); });
@@ -209,7 +217,7 @@
   addEventListener('load', () => {
     if (RM || !window.gsap) return;
     const { gsap } = window; const ST = window.ScrollTrigger; if (ST) gsap.registerPlugin(ST);
-    const delay = $('#intro') ? 2.25 : 0.05;
+    const delay = $('#intro') ? (INTRO - 450) / 1000 : 0.05;
     gsap.from('.hero h1 .ln > span', { yPercent: 110, rotate: 4, duration: 1.1, stagger: .1, ease: 'expo.out', delay });
     gsap.from('.hero-k, .hero-p, .acts, .hero-stats > div', { y: 30, opacity: 0, duration: .9, stagger: .06, ease: 'power3.out', delay: delay + .3 });
     if (!ST) return;
