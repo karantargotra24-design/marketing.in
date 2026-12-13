@@ -736,3 +736,8 @@ html.paused *,html.paused *::before,html.paused *::after{animation-play-state:pa
 .in-count,.in-tag{display:none}
 @media (max-width:760px){.cmp{min-width:460px;font-size:12.5px}.cmp th,.cmp td{padding:10px 8px}.cmp th[scope=row]{min-width:0;width:128px;max-width:128px;font-size:12.5px;box-shadow:6px 0 8px -6px rgba(0,0,0,.15)}.cmp thead th{font-size:13.5px}}
 .ft-tm{color:#9a9a9a}
+.ab-tx h2{margin-bottom:36px}
+.ct-get li{grid-template-columns:44px 1fr}.ct-get li::before{grid-row:auto}
+.ab-grid{align-items:center}
+.ct-get{max-width:min(440px,100%)}.ct-tx{min-width:0}
+@media (max-width:760px){.ct-grid{grid-template-columns:minmax(0,1fr)}.ct-grid>*{min-width:0}}

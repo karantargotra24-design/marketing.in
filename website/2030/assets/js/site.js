@@ -36,7 +36,7 @@
     intro.classList.add('out'); document.documentElement.style.overflow = '';
     setTimeout(() => intro.remove(), 1000);
   };
-  if (RM || SAVE || SMALL.matches || sessionStorage.getItem('sm_intro')) intro.remove(); /* phones skip it: faster first paint for Core Web Vitals */
+  if (RM || SAVE || sessionStorage.getItem('sm_intro')) intro.remove();
   else {
     sessionStorage.setItem('sm_intro', '1');
     document.documentElement.style.overflow = 'hidden';
@@ -234,7 +234,7 @@
     /* founder: photo wipes open and zooms out, lines slide in */
     gsap.fromTo('.ab-ph', { clipPath: 'inset(0 0 100% 0 round 24px)' }, { clipPath: 'inset(0 0 0% 0 round 24px)', duration: 1.4, ease: 'expo.inOut', scrollTrigger: { trigger: '.about', start: 'top 70%' } });
     gsap.fromTo('.ab-ph img', { scale: 1.35 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.about', start: 'top bottom', end: 'center center', scrub: true } });
-    gsap.from('.story p, .ab-stats > div, .ab-sig', { x: 60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.story', start: 'top 85%' } });
+    gsap.from('.ab-stats > div, .ab-sig', { x: 60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.ab-tx', start: 'top 85%' } });
     /* creative wall: columns drift at different speeds */
     const sm = SMALL.matches; $$('.cw-col').forEach((c, i) => gsap.fromTo(c, { yPercent: i === 1 ? (sm ? 8 : 18) : -4 }, { yPercent: i === 1 ? (sm ? -6 : -22) : (sm ? -14 : -34), ease: 'none', scrollTrigger: { trigger: '.cwall', start: 'top bottom', end: 'bottom top', scrub: true } }));
     gsap.from('.cw-v', { scale: .8, opacity: 0, stagger: .06, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.cwall', start: 'top 70%' } });
