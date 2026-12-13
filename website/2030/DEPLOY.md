@@ -1,0 +1,20 @@
+# ScapeMedia · Project 2030 — deploy & rollback
+
+Static site (HTML/CSS/JS, GSAP + ScrollTrigger + Lenis self-hosted). No build step.
+
+## Run locally
+    cd website/2030 && python3 -m http.server 4030   # open http://localhost:4030
+
+## Before going live (needs Karan's approval)
+1. Add Meta Pixel ID / GA4 ID in `index.html` (`window.SM`) and load the tags (none are loaded today).
+2. Fill plan inclusions in `index.html` (search "Inclusions to be added").
+3. Review `privacy.html` and `terms.html` (drafts).
+
+## Staging, then production (Hostinger)
+1. Backup current site: hPanel → File Manager → public_html → Compress → download the zip (or Hostinger Backups).
+2. Staging: deploy this folder to a temporary Hostinger subdomain first and test forms, WhatsApp, tracking.
+3. Production: upload `scapemedia-2030.zip` to public_html, extract, confirm `index.html` is at the root.
+4. Verify: https://www.scapemedia.in loads, SSL valid, http → https and scapemedia.in → www redirect (in `.htaccess`).
+
+## Rollback
+Upload the backup zip from step 1 to public_html and extract it (overwrite). Live again in under 5 minutes.

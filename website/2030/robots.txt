@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://www.scapemedia.in/sitemap.xml
