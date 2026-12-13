@@ -24,3 +24,8 @@ Upload the backup zip from step 1 to public_html and extract it (overwrite). Liv
 2. Request indexing for the home page; check Enhancements → FAQ and Organization show no errors (Rich Results Test).
 3. Google Business Profile: website link → `https://www.scapemedia.in/?utm_source=gbp&utm_medium=organic`.
 4. Bing Webmaster Tools: import from Search Console.
+
+## Live on Netlify (13 Dec 2026)
+- Project `scapemedia` → https://scapemedia.netlify.app (deploy 6b1ec1c2c4425d838d2eae36). `netlify.toml` sets publish dir and headers.
+- Rollback: Netlify → Deploys → previous deploy 6af5d852b0cc812f9136985b → "Publish deploy".
+- scapemedia.in: Hostinger websites are disabled and the domain's DNS does not resolve. After paying Hostinger / fixing the domain, either upload this folder to public_html, or point the domain to Netlify (Domain management → add scapemedia.in).
