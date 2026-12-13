@@ -896,3 +896,14 @@ html.paused .hdr::before,html.paused .hdr::after{animation:none}
 .ct-get li{grid-template-columns:44px 1fr}
 .ct-get li:hover{transform:translateY(-3px)}
 @media (max-width:760px){.cta{padding-bottom:calc(var(--sec) + 90px)}}
+/* speed: hero entrance in CSS so text paints at once, without waiting for scripts */
+.hero h1.split .ln>span{animation:hUp .9s cubic-bezier(.16,1,.3,1) both}
+.hero h1.split .ln:nth-child(2)>span{animation-delay:.07s}
+.hero h1.split .ln:nth-child(3)>span{animation-delay:.14s}
+.hero-k,.hero-p,.hero .acts,.hero-stats>div{animation:hFade .7s .12s cubic-bezier(.16,1,.3,1) both}
+.hero-stats>div:nth-child(2){animation-delay:.18s}.hero-stats>div:nth-child(3){animation-delay:.24s}
+@keyframes hUp{from{transform:translateY(60%) rotate(2deg)}to{transform:none}}
+@keyframes hFade{from{transform:translateY(18px);opacity:.01}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.hero h1.split .ln>span,.hero-k,.hero-p,.hero .acts,.hero-stats>div{animation:none}}
+/* speed on phones: drop always-running glass sheen loops that repaint every frame */
+@media (max-width:760px){.hdr::before,.hdr::after,.nav::before{animation:none;display:none}.hdr{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}}

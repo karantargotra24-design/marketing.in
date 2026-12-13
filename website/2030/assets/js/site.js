@@ -82,6 +82,10 @@
     else v.pause();
   }), { rootMargin: SMALL.matches ? '0px 100px' : '200px 400px', threshold: SMALL.matches ? .5 : .1 });
   if (!SAVE) vids.forEach(v => vObs.observe(v));
+  /* posters below the fold load only when near view, so first paint and scripts are not held up */
+  const pObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) { const v = en.target; v.poster = v.dataset.poster; pObs.unobserve(v); } }), { rootMargin: '900px 3000px' });
+  $$('video[data-poster]').forEach(v => pObs.observe(v));
+  addEventListener('load', () => setTimeout(() => $$('video[data-poster]').forEach(v => { if (!v.getAttribute('poster')) v.poster = v.dataset.poster; }), 400));
   /* hero phones: entrance after intro */
   setTimeout(() => $('#heroPhones').classList.add('go'), 60);
   /* hero phones: short silent loops, loaded after page load */
@@ -221,9 +225,7 @@
   addEventListener('load', () => {
     if (RM || !window.gsap) return;
     const { gsap } = window; const ST = window.ScrollTrigger; if (ST) gsap.registerPlugin(ST);
-    const delay = 0.05;
-    gsap.from('.hero h1 .ln > span', { yPercent: 110, rotate: 4, duration: 1.1, stagger: .1, ease: 'expo.out', delay });
-    gsap.from('.hero-k, .hero-p, .acts, .hero-stats > div', { y: 30, opacity: 0, duration: .9, stagger: .06, ease: 'power3.out', delay: delay + .3 });
+    /* hero entrance runs in CSS from first paint (no wait for scripts) */
     if (!ST) return;
     const mm = gsap.matchMedia();
     mm.add('(min-width: 761px)', () => {
