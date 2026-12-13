@@ -78,9 +78,18 @@
   const vids = $$('video[data-src], video[data-csrc]');
   const vObs = new IntersectionObserver(ens => ens.forEach(en => {
     const v = en.target;
-    if (en.isIntersecting) { loadVid(v); if (!v.classList.contains('sm') || v.classList.contains('on')) tryPlay(v); }
+    if (en.isIntersecting) { loadVid(v); if (v.closest('.stack .sv')) { svFront(); return; } if (!v.classList.contains('sm') || v.classList.contains('on')) tryPlay(v); }
     else v.pause();
   }), { rootMargin: SMALL.matches ? '0px 100px' : '200px 400px', threshold: SMALL.matches ? .5 : .1 });
+  /* services stack: only the card in front plays; cards covered by the next one pause (big scroll-speed win) */
+  const svCards = $$('.stack .sv'); let svTick = 0;
+  function svFront() {
+    svTick = 0; if (!svCards.length) return;
+    const vh = innerHeight; let front = null;
+    svCards.forEach(c => { const r = c.getBoundingClientRect(); if (r.top < vh * .75 && r.bottom > 0) front = c; });
+    svCards.forEach(c => c.querySelectorAll('video').forEach(v => { if (c === front && v.dataset.loaded) tryPlay(v); else v.pause(); }));
+  }
+  addEventListener('scroll', () => { if (!svTick) svTick = requestAnimationFrame(svFront); }, { passive: true });
   if (!SAVE) vids.forEach(v => vObs.observe(v));
   /* posters below the fold load only when near view, so first paint and scripts are not held up */
   const pObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) { const v = en.target; v.poster = v.dataset.poster; pObs.unobserve(v); } }), { rootMargin: '900px 3000px' });
@@ -238,7 +247,7 @@
     $$('.ic').forEach((el, i) => gsap.fromTo(el, { clipPath: 'inset(100% 0 0 0 round 20px)' }, { clipPath: 'inset(0% 0 0 0 round 20px)', duration: 1.2, ease: 'expo.out', delay: i * .06, scrollTrigger: { trigger: '.ind-rail', start: 'top 85%' } }));
     /* services: each card shrinks and dims as the next one stacks on top */
     const svs = $$('.stack .sv');
-    svs.forEach((c, i) => { const nx = svs[i + 1]; if (!nx) return; gsap.fromTo(c, { scale: 1, filter: 'brightness(1)' }, { scale: .9, filter: 'brightness(.45)', ease: 'none', scrollTrigger: { trigger: nx, start: 'top bottom', end: 'top 20%', scrub: true } }); });
+    svs.forEach((c, i) => { const nx = svs[i + 1]; if (!nx) return; const dim = document.createElement('i'); dim.className = 'sv-dim'; c.appendChild(dim); const tl = gsap.timeline({ scrollTrigger: { trigger: nx, start: 'top bottom', end: 'top 20%', scrub: true } }); tl.fromTo(c, { scale: 1 }, { scale: .9, ease: 'none' }, 0).fromTo(dim, { opacity: 0 }, { opacity: .55, ease: 'none' }, 0); });
     svs.forEach(c => gsap.from(c.querySelectorAll('h3, p, li'), { y: 40, opacity: 0, stagger: .05, duration: .8, ease: 'expo.out', scrollTrigger: { trigger: c, start: 'top 70%' } }));
     /* founder: photo wipes open and zooms out, lines slide in */
     gsap.fromTo('.ab-ph', { clipPath: 'inset(0 0 100% 0 round 24px)' }, { clipPath: 'inset(0 0 0% 0 round 24px)', duration: 1.4, ease: 'expo.inOut', scrollTrigger: { trigger: '.about', start: 'top 70%' } });
@@ -249,7 +258,7 @@
     gsap.from('.pf-step', { y: 90, rotateX: -25, opacity: 0, transformPerspective: 1000, transformOrigin: '50% 100%', stagger: .12, duration: 1.1, ease: 'expo.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: '.pf', start: 'top 85%' } });
     gsap.from('.cw-v', { scale: .8, opacity: 0, stagger: .06, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.cwall', start: 'top 70%' } });
     /* service reels: phone straightens as card arrives */
-    $$('.sv-phone').forEach(ph => gsap.fromTo(ph, { rotate: -12, y: 80 }, { rotate: -3, y: 0, ease: 'none', scrollTrigger: { trigger: ph.closest('.sv'), start: 'top bottom', end: 'top 30%', scrub: true } }));
+    $$('.sv-phone').forEach(ph => gsap.fromTo(ph, { rotate: -12, y: 80 }, { rotate: -3, y: 0, duration: 1.1, ease: 'expo.out', scrollTrigger: { trigger: ph.closest('.sv'), start: 'top 75%', toggleActions: 'play none none reverse' } }));
     /* plans: cards flip up in 3D, prices count, recommended card floats */
     gsap.fromTo('.pl', { rotateX: -70, y: 140, opacity: 0, transformPerspective: 1200, transformOrigin: '50% 100%' }, { rotateX: 0, y: 0, opacity: 1, duration: 1.3, stagger: .14, ease: 'expo.out', scrollTrigger: { trigger: '.pl-grid', start: 'top 82%' } });
     /* audit: headline letters, checklist, form slide */
@@ -266,12 +275,8 @@
     /* marquee reacts to scroll speed */
     const strip = $('.strip'); let skew = 0;
     ST.create({ onUpdate: s => { const v = gsap.utils.clamp(-12, 12, s.getVelocity() / 250); if (Math.abs(v) > Math.abs(skew)) skew = v; } });
-    gsap.ticker.add(() => { skew *= .9; if (strip) strip.style.transform = `rotate(-1.6deg) skewX(${(-skew).toFixed(2)}deg)`; });
-    if (window.Lenis && !SMALL.matches) {
-      const lenis = new Lenis({ lerp: .1 });
-      lenis.on('scroll', ST.update);
-      gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-      $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = a.getAttribute('href'); if (t.length > 1 && $(t)) { e.preventDefault(); lenis.scrollTo($(t), { offset: -76 }); } }));
-    }
+    /* native scroll (no scroll-jacking); in-page links glide smoothly */
+    $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = a.getAttribute('href'); const el = t.length > 1 && $(t); if (!el) return; e.preventDefault(); scrollTo({ top: el.getBoundingClientRect().top + scrollY - ($('#hdr')?.offsetHeight || 72), behavior: RM ? 'auto' : 'smooth' }); }));
+    gsap.ticker.add(() => { if (Math.abs(skew) < .01) { if (skew) { skew = 0; if (strip) strip.style.transform = 'rotate(-1.6deg)'; } return; } skew *= .9; if (strip) strip.style.transform = `rotate(-1.6deg) skewX(${(-skew).toFixed(2)}deg)`; });
   });
 })();
