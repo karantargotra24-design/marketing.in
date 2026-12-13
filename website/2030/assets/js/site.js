@@ -148,8 +148,21 @@
   const restartPr = () => { clearInterval(prTimer); if (!RM) prTimer = setInterval(() => !paused && setPr(pi + 1), 5200); };
   new IntersectionObserver(([en]) => en.isIntersecting ? restartPr() : clearInterval(prTimer), { threshold: .4 }).observe(card);
 
+  /* counters */
+  const fmt = (v, el) => (el.dataset.pre || '') + (+el.dataset.dec ? v.toFixed(+el.dataset.dec) : Math.round(v).toLocaleString('en-IN')) + (el.dataset.suf || '');
+  const cObs = new IntersectionObserver(ens => ens.forEach(en => {
+    if (!en.isIntersecting) return; const el = en.target; cObs.unobserve(el);
+    const to = parseFloat(el.dataset.count); if (RM) { el.textContent = fmt(to, el); return; }
+    const t0 = performance.now(), D = 1400;
+    const step = t => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e, el); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }), { threshold: .6 });
+  $$('[data-count]').forEach(el => cObs.observe(el));
+  $$('.ins-bars i').forEach((b, i) => b.style.setProperty('--d', (i * .05).toFixed(2)));
+  new IntersectionObserver(([en], o) => { if (en.isIntersecting) { en.target.classList.add('in'); o.disconnect(); } }, { threshold: .3 }).observe($('.case'));
+
   /* reveal */
-  const rvTargets = $$('.sh, .sh-row, .ph-tx, .sys-steps li, .ab-tx, .pl, .fq details, .ct-tx, .form, .ic');
+  const rvTargets = $$('.case-s, .sh, .sh-row, .ph-tx, .sys-steps li, .ab-tx, .pl, .fq details, .ct-tx, .form, .ic');
   rvTargets.forEach(el => el.classList.add('rv'));
   const rvObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); rvObs.unobserve(en.target); } }), { threshold: .12 });
   rvTargets.forEach(el => rvObs.observe(el));
