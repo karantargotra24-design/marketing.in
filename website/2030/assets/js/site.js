@@ -46,6 +46,9 @@
   const secObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
   ['work', 'services', 'system', 'plans', 'about'].forEach(id => $('#' + id) && secObs.observe($('#' + id)));
 
+  /* creative wall: duplicate each column so it can loop upward without a gap */
+  $$('.cw-col').forEach(c => [...c.children].forEach(f => { const k = f.cloneNode(true); k.setAttribute('aria-hidden', 'true'); c.appendChild(k); }));
+
   /* video: lazy sources, play only while visible */
   const tryPlay = v => { if (paused || RM) return; const p = v.play(); if (p) p.catch(() => {}); };
   const loadVid = v => {
@@ -66,8 +69,16 @@
   setTimeout(() => $('#heroPhones').classList.add('go'), 60);
   /* hero phones: short silent loops, loaded after page load */
   const hVids = $$('.hero-phones video');
-  addEventListener('load', () => { if (RM || SAVE) return; setTimeout(() => hVids.forEach(v => { loadVid(v); tryPlay(v); }), 250); });
-  new IntersectionObserver(([en]) => hVids.forEach(v => (en.isIntersecting && v.dataset.loaded) ? tryPlay(v) : v.pause())).observe($('#heroPhones'));
+  addEventListener('load', () => { if (RM || SAVE) return; setTimeout(() => hVids.forEach(v => { v.addEventListener('canplay', () => tryPlay(v), { once: true }); loadVid(v); tryPlay(v); }), 250); });
+  let heroVis = true;
+  new IntersectionObserver(([en]) => { heroVis = en.isIntersecting; hVids.forEach(v => (en.isIntersecting && v.dataset.loaded) ? tryPlay(v) : v.pause()); }).observe($('#heroPhones'));
+  /* hero phones: every reel takes a turn in the front slot */
+  const hpFigs = $$('#heroPhones .hp'); let hpK = 0;
+  if (!RM && hpFigs.length === 5) setInterval(() => {
+    if (paused || !heroVis || document.hidden) return;
+    hpK = (hpK + 4) % 5;
+    hpFigs.forEach((f, i) => { for (let s = 0; s < 5; s++) f.classList.remove('hp-' + s); f.classList.add('hp-' + ((i + hpK) % 5)); });
+  }, 2000);
   /* client reels: tap for sound (one at a time) */
   $$('.cr .snd').forEach(btn => btn.addEventListener('click', () => {
     const v = btn.parentElement.querySelector('video'); loadVid(v);
@@ -138,8 +149,9 @@
   tabs.forEach((b, i) => b.addEventListener('click', () => { setPr(i); restartPr(); }));
   $('#prPrev').addEventListener('click', () => { setPr(pi - 1); restartPr(); });
   $('#prNext').addEventListener('click', () => { setPr(pi + 1); restartPr(); });
-  const restartPr = () => { clearInterval(prTimer); if (!RM) prTimer = setInterval(() => !paused && setPr(pi + 1), 5200); };
-  new IntersectionObserver(([en]) => en.isIntersecting ? restartPr() : clearInterval(prTimer), { threshold: .4 }).observe(card);
+  const prDots = $('#prDots');
+  const restartPr = () => { clearInterval(prTimer); prDots.classList.remove('run'); if (RM) return; void prDots.offsetWidth; prDots.classList.add('run'); prTimer = setInterval(() => { if (!paused) { setPr(pi + 1); prDots.classList.remove('run'); void prDots.offsetWidth; prDots.classList.add('run'); } }, 5200); };
+  new IntersectionObserver(([en]) => { if (en.isIntersecting) restartPr(); else { clearInterval(prTimer); prDots.classList.remove('run'); } }, { threshold: .4 }).observe(card);
 
   /* counters */
   const fmt = (v, el) => (el.dataset.pre || '') + (+el.dataset.dec ? v.toFixed(+el.dataset.dec) : Math.round(v).toLocaleString('en-IN')) + (el.dataset.suf || '');
@@ -221,7 +233,9 @@
     gsap.fromTo('.ab-ph img', { scale: 1.35 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.about', start: 'top bottom', end: 'center center', scrub: true } });
     gsap.from('.ab-stats > div, .ab-sig', { x: 60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.ab-tx', start: 'top 85%' } });
     /* creative wall: columns drift at different speeds */
-    const sm = SMALL.matches; $$('.cw-col').forEach((c, i) => gsap.fromTo(c, { yPercent: i === 1 ? (sm ? 8 : 18) : -4 }, { yPercent: i === 1 ? (sm ? -6 : -22) : (sm ? -14 : -34), ease: 'none', scrollTrigger: { trigger: '.cwall', start: 'top bottom', end: 'bottom top', scrub: true } }));
+    /* process: step tabs rise in, card wipes open */
+    gsap.from('.pr-dots button', { y: 40, opacity: 0, stagger: .1, duration: .9, ease: 'expo.out', scrollTrigger: { trigger: '.pr-dots', start: 'top 85%' } });
+    gsap.fromTo('.pr-card', { clipPath: 'inset(100% 0 0 0 round 16px)' }, { clipPath: 'inset(0% 0 0 0 round 16px)', duration: 1.3, ease: 'expo.inOut', scrollTrigger: { trigger: '.pr-card', start: 'top 85%' } });
     gsap.from('.cw-v', { scale: .8, opacity: 0, stagger: .06, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.cwall', start: 'top 70%' } });
     /* service reels: phone straightens as card arrives */
     $$('.sv-phone').forEach(ph => gsap.fromTo(ph, { rotate: -12, y: 80 }, { rotate: -3, y: 0, ease: 'none', scrollTrigger: { trigger: ph.closest('.sv'), start: 'top bottom', end: 'top 30%', scrub: true } }));
