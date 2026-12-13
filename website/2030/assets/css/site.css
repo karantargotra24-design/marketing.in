@@ -907,3 +907,4 @@ html.paused .hdr::before,html.paused .hdr::after{animation:none}
 @media (prefers-reduced-motion:reduce){.hero h1.split .ln>span,.hero-k,.hero-p,.hero .acts,.hero-stats>div{animation:none}}
 /* speed on phones: drop always-running glass sheen loops that repaint every frame */
 @media (max-width:760px){.hdr::before,.hdr::after,.nav::before{animation:none;display:none}.hdr{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}}
+.ft .wrap>.ft-cta:first-child{margin-top:0}
