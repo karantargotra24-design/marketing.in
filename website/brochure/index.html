@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ScapeMedia · Client Brochure</title>
+<link rel="stylesheet" href="../2030/assets/css/fonts.css">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--red:#E60000;--ink:#0a0a0a;--ink2:#151515;--line:#262626;--mute:#8a8a8a;--paper:#fff;--soft:#f4f4f2}
+html,body{font-family:Poppins,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;padding:18mm 16mm}
+.pg:last-child{page-break-after:auto}
+.dark{background:var(--ink);color:#fff}
+.ey{font-size:9pt;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:var(--red);display:flex;align-items:center;gap:10px}
+.ey::before{content:"";width:22px;height:2px;background:var(--red)}
+.dark .ey{color:#bdbdbd}.dark .ey::before{background:var(--red)}
+h1,h2{font-weight:900;letter-spacing:-.045em;line-height:.95}
+h2{font-size:38pt;margin:10px 0 0}
+.red{color:var(--red)}
+.lead{font-size:12pt;line-height:1.55;color:#555;max-width:150mm;margin-top:14px}
+.dark .lead{color:#c9c9c9}
+.foot{position:absolute;left:16mm;right:16mm;bottom:10mm;display:flex;justify-content:space-between;font-size:7.5pt;color:var(--mute);letter-spacing:.06em}
+.dark .foot{color:#6f6f6f}
+.foot b{color:var(--red);font-weight:700}
+
+/* cover */
+.cover{padding:0}
+.cover .bg{position:absolute;inset:0;background:url(../2030/assets/img/karan-studio.webp) center/cover;filter:grayscale(.2) brightness(.45)}
+.cover .glow{position:absolute;width:150mm;height:150mm;border-radius:50%;filter:blur(40mm);background:var(--red);opacity:.55;left:-50mm;top:-40mm}
+.cover .glow.b{background:#ff4d00;opacity:.35;left:auto;right:-60mm;top:auto;bottom:-50mm}
+.cover .in{position:relative;height:100%;padding:18mm 16mm;display:flex;flex-direction:column}
+.cover .logo{width:52mm}
+.cover h1{font-size:62pt;margin-top:auto}
+.cover .tag{margin-top:9mm;font-size:13pt;color:#ddd;max-width:140mm;line-height:1.5}
+.cover .strip{margin-top:12mm;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid rgba(255,255,255,.2)}
+.cover .strip div{padding:5mm 0 0;font-size:8.5pt;color:#bbb;letter-spacing:.04em}
+.cover .strip b{display:block;font-size:20pt;font-weight:800;color:#fff;letter-spacing:-.03em}
+.cover .chip{position:absolute;top:18mm;right:16mm;font-size:8pt;font-weight:600;letter-spacing:.2em;text-transform:uppercase;border:1px solid rgba(255,255,255,.35);border-radius:99px;padding:2.2mm 4.5mm;color:#fff}
+
+/* why */
+.why .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm;margin-top:10mm}
+.card{border:1px solid #e5e5e2;border-radius:5mm;padding:6mm;background:#fff}
+.card .n{font-size:9pt;font-weight:800;color:var(--red);letter-spacing:.1em}
+.card h3{font-size:14pt;font-weight:800;letter-spacing:-.03em;margin:3mm 0 2mm;line-height:1.15}
+.card p{font-size:9.5pt;color:#555;line-height:1.5}
+.founder{margin-top:10mm;display:grid;grid-template-columns:62mm 1fr;gap:8mm;align-items:stretch;background:var(--ink);color:#fff;border-radius:6mm;overflow:hidden}
+.founder img{width:100%;height:100%;object-fit:cover;display:block;min-height:78mm}
+.founder .t{padding:8mm 8mm 8mm 0;display:flex;flex-direction:column}
+.founder h3{font-size:24pt;font-weight:900;letter-spacing:-.04em;line-height:1;margin-top:3mm}
+.founder .stats{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;padding-top:6mm}
+.founder .stats b{display:block;font-size:19pt;font-weight:900;color:var(--red);letter-spacing:-.04em;line-height:1}
+.founder .stats span{font-size:7.5pt;color:#bbb;line-height:1.35;display:block;margin-top:1.5mm}
+.founder .sig{font-size:8.5pt;color:#bbb;margin-top:4mm}
+.ind{margin-top:9mm}
+.ind h4{font-size:9pt;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.ind .row{display:flex;flex-wrap:wrap;gap:2.5mm;margin-top:3.5mm}
+.ind .row span{font-size:9pt;font-weight:600;border:1px solid #ddd;border-radius:99px;padding:1.6mm 4mm}
+
+/* services */
+.svc{display:grid;grid-template-columns:1fr 1fr;gap:4.5mm;margin-top:9mm}
+.s{border-radius:5mm;padding:5.5mm 6mm;position:relative;overflow:hidden;min-height:47mm;display:flex;flex-direction:column}
+.s .top{display:flex;justify-content:space-between;align-items:center}
+.s .no{font-size:8.5pt;font-weight:800;letter-spacing:.1em;opacity:.8}
+.s .pl{font-size:7pt;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid currentColor;border-radius:99px;padding:1mm 2.6mm;opacity:.9}
+.s h3{font-size:15pt;font-weight:800;letter-spacing:-.03em;margin-top:3mm;line-height:1.1}
+.s p{font-size:9pt;margin-top:1.5mm;opacity:.85}
+.s ul{list-style:none;display:flex;flex-wrap:wrap;gap:1.6mm;margin-top:auto;padding-top:3mm}
+.s li{font-size:7.5pt;font-weight:600;border-radius:99px;padding:1mm 2.6mm;background:rgba(255,255,255,.16)}
+.s .big{position:absolute;right:-2mm;bottom:-9mm;font-size:52pt;font-weight:900;letter-spacing:-.06em;opacity:.12}
+.b-meta{background:#0866FF;color:#fff}
+.b-google{background:#fff;color:var(--ink);border:1px solid #dadce0}.b-google li{background:#f1f3f4}
+.b-snap{background:#FFFC00;color:#000}.b-snap li{background:rgba(0,0,0,.08)}
+.b-spot{background:#191414;color:#fff}.b-spot .no,.b-spot .pl{color:#1DB954}
+.b-web{background:var(--red);color:#fff}
+.b-gbp{background:#f4f4f2;color:var(--ink)}.b-gbp li{background:#fff}
+.b-wa{background:#25D366;color:#062e16}.b-wa li{background:rgba(255,255,255,.35)}
+.b-ai{background:var(--ink);color:#fff;border:1px solid var(--line)}
+
+/* process */
+.steps{margin-top:11mm;display:grid;gap:5mm}
+.st{display:grid;grid-template-columns:34mm 1fr;gap:6mm;border-top:1px solid var(--line);padding-top:6mm}
+.st .k{font-size:54pt;font-weight:900;letter-spacing:-.06em;line-height:.8;color:transparent;-webkit-text-stroke:1.4px rgba(255,255,255,.5)}
+.st:nth-child(1) .k{color:var(--red);-webkit-text-stroke-color:var(--red)}
+.st h3{font-size:20pt;font-weight:800;letter-spacing:-.04em}
+.st p{font-size:10pt;color:#c9c9c9;margin-top:1.5mm;line-height:1.5}
+.st ul{list-style:none;display:flex;gap:2mm;flex-wrap:wrap;margin-top:3mm}
+.st li{font-size:8pt;font-weight:600;border:1px solid #3a3a3a;border-radius:99px;padding:1.2mm 3mm;display:flex;gap:1.6mm;align-items:center}
+.st li::before{content:"";width:1.4mm;height:1.4mm;border-radius:50%;background:var(--red)}
+.promise{margin-top:10mm;border-radius:5mm;background:var(--red);padding:7mm 8mm;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6mm}
+.promise b{display:block;font-size:12pt;font-weight:800;letter-spacing:-.02em}
+.promise span{font-size:8.5pt;opacity:.9;line-height:1.45;display:block;margin-top:1mm}
+
+/* plans */
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:9mm;align-items:stretch}
+.p{border:1px solid #e2e2df;border-radius:5mm;padding:6mm 5mm;display:flex;flex-direction:column;position:relative;background:#fff}
+.p.rec{background:var(--ink);color:#fff;border-color:var(--ink)}
+.p .badge{position:absolute;top:-3.2mm;left:5mm;background:var(--red);color:#fff;font-size:7pt;font-weight:700;letter-spacing:.14em;text-transform:uppercase;border-radius:99px;padding:1.2mm 3mm}
+.p h3{font-size:17pt;font-weight:900;letter-spacing:-.04em}
+.p .who{font-size:8.5pt;color:#777;margin-top:1mm;min-height:9mm}
+.p.rec .who{color:#aaa}
+.p .price{margin-top:4mm;font-size:24pt;font-weight:900;letter-spacing:-.05em;line-height:1}
+.p .price small{font-size:8pt;font-weight:600;letter-spacing:0;color:#888}
+.p .setup{font-size:8pt;color:#777;margin-top:1.5mm;padding-bottom:4mm;border-bottom:1px solid #e8e8e5}
+.p.rec .setup{border-color:#2a2a2a;color:#aaa}
+.p ul{list-style:none;margin-top:4mm;display:grid;gap:2.2mm}
+.p li{font-size:8.6pt;line-height:1.35;display:grid;grid-template-columns:4mm 1fr;gap:1mm}
+.p li::before{content:"✓";color:var(--red);font-weight:800}
+.note{margin-top:7mm;display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
+.note div{background:var(--soft);border-radius:4mm;padding:4.5mm 5mm;font-size:8.5pt;line-height:1.45;color:#444}
+.note b{display:block;font-size:10pt;color:var(--ink);margin-bottom:1mm}
+
+/* back */
+.back h2{font-size:52pt}
+.back .get{margin-top:10mm;display:grid;gap:3.5mm;max-width:120mm}
+.back .get div{display:grid;grid-template-columns:12mm 1fr;align-items:center;gap:4mm;border:1px solid #333;border-radius:4mm;padding:3.5mm 4.5mm;background:rgba(255,255,255,.04)}
+.back .get i{font-style:normal;width:11mm;height:11mm;border-radius:50%;background:var(--red);display:grid;place-items:center;font-weight:800;font-size:9pt}
+.back .get b{font-size:12pt;font-weight:700}
+.back .get span{display:block;font-size:8.5pt;color:#aaa;font-weight:400}
+.contact{position:absolute;left:16mm;right:16mm;bottom:22mm;display:grid;grid-template-columns:1fr 46mm;gap:10mm;align-items:end}
+.contact .rows{display:grid;gap:3mm}
+.contact .rows div{display:flex;justify-content:space-between;border-bottom:1px solid #2c2c2c;padding-bottom:2.5mm;font-size:11pt}
+.contact .rows span{color:#8a8a8a;font-size:8.5pt;letter-spacing:.14em;text-transform:uppercase;align-self:center}
+.contact .rows b{font-weight:700}
+.qr{background:#fff;border-radius:4mm;padding:4mm;text-align:center}
+.qr img{width:100%;display:block}
+.qr span{display:block;color:var(--ink);font-size:7.5pt;font-weight:700;margin-top:2mm;letter-spacing:.04em}
+.back .logo{width:44mm;margin-top:0}
+.back .glow{position:absolute;width:160mm;height:160mm;border-radius:50%;filter:blur(45mm);background:var(--red);opacity:.45;right:-70mm;top:-60mm}
+.back .in{position:relative}
+</style>
+</head>
+<body>
+
+<!-- 1 COVER -->
+<section class="pg dark cover">
+  <div class="bg"></div><div class="glow"></div><div class="glow b"></div>
+  <div class="in">
+    <img class="logo" src="../2030/assets/img/logo-light.png" alt="ScapeMedia">
+    <span class="chip">Performance marketing · Jammu</span>
+    <h1>We don’t sell<br>clicks.<br>We sell <span class="red">ROAS.</span></h1>
+    <p class="tag">Ads that sell, pages that convert, leads answered in seconds. One team for Meta, Google, websites and lead automation.</p>
+    <div class="strip">
+      <div><b>8</b>services, one system</div>
+      <div><b>3</b>clear monthly plans</div>
+      <div><b>Free</b>growth audit to start</div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 WHY + FOUNDER -->
+<section class="pg why">
+  <p class="ey">Why ScapeMedia</p>
+  <h2>Every rupee<br>has a <span class="red">job.</span></h2>
+  <p class="lead">Boosting posts gets likes. We build a system that brings enquiries, tracks every lead to the ad that brought it, and follows up until the customer replies.</p>
+  <div class="grid3">
+    <div class="card"><span class="n">01</span><h3>Ads that sell</h3><p>Meta and Google campaigns built around your offer, with fresh creative tested every month.</p></div>
+    <div class="card"><span class="n">02</span><h3>Pages that convert</h3><p>Landing pages and websites made to turn a click into a call, a form or a WhatsApp chat.</p></div>
+    <div class="card"><span class="n">03</span><h3>Leads answered in seconds</h3><p>Every new lead gets an instant WhatsApp reply, your team is alerted, follow-ups run on their own.</p></div>
+  </div>
+  <div class="founder">
+    <img src="../2030/assets/img/karan-portrait.webp" alt="Karan Targotra">
+    <div class="t">
+      <p class="ey">Founder</p>
+      <h3>Karan Targotra</h3>
+      <p class="sig">Founder, ScapeMedia · @karantargotra.a</p>
+      <div class="stats">
+        <div><b>4+ yrs</b><span>running live ad campaigns</span></div>
+        <div><b>7.13L</b><span>views for one auto brand in 3 months</span></div>
+        <div><b>9.9L</b><span>views in a month on the founder’s Instagram</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="ind">
+    <h4>Industries we work with</h4>
+    <div class="row"><span>Automotive</span><span>Education &amp; visas</span><span>Real estate</span><span>Food &amp; D2C</span><span>Restaurants</span><span>Hospitality</span><span>Healthcare</span><span>Retail</span></div>
+  </div>
+  <div class="foot"><span><b>Scape</b>Media · Client brochure</span><span>02</span></div>
+</section>
+
+<!-- 3 SERVICES -->
+<section class="pg">
+  <p class="ey">Services</p>
+  <h2>Eight services.<br><span class="red">One system.</span></h2>
+  <div class="svc">
+    <div class="s b-meta"><div class="top"><span class="no">01</span><span class="pl">In every plan</span></div><h3>Meta Ads</h3><p>Enquiries, not likes.</p><ul><li>Lead forms</li><li>WhatsApp ads</li><li>Retargeting</li><li>Reels, carousel &amp; story ads</li></ul><span class="big">01</span></div>
+    <div class="s b-google"><div class="top"><span class="no">02</span><span class="pl">Growth &amp; Scale</span></div><h3>Google Ads</h3><p>Show up the second they search.</p><ul><li>Search</li><li>Call ads</li><li>YouTube</li><li>Display</li><li>Performance Max</li></ul><span class="big">02</span></div>
+    <div class="s b-snap"><div class="top"><span class="no">03</span><span class="pl">Scale plan</span></div><h3>Snapchat Ads</h3><p>Full-screen reach for a younger crowd.</p><ul><li>Snap ads</li><li>Story ads</li><li>Location targeting</li><li>Leads &amp; traffic</li></ul><span class="big">03</span></div>
+    <div class="s b-spot"><div class="top"><span class="no">04</span><span class="pl">Scale plan</span></div><h3>Spotify Ads</h3><p>Your brand, between their songs.</p><ul><li>Scripted audio ads</li><li>Geo targeting</li><li>Audience targeting</li><li>Brand campaigns</li></ul><span class="big">04</span></div>
+    <div class="s b-web"><div class="top"><span class="no">05</span><span class="pl">Growth &amp; Scale</span></div><h3>Websites &amp; landing pages</h3><p>Pages built to turn clicks into calls.</p><ul><li>Business websites</li><li>Lead forms</li><li>Tracking</li><li>WhatsApp integration</li><li>Business email</li></ul><span class="big">05</span></div>
+    <div class="s b-gbp"><div class="top"><span class="no">06</span><span class="pl">In every plan</span></div><h3>Google Business Profile</h3><p>Own the map in your area.</p><ul><li>Maps visibility</li><li>Profile optimisation</li><li>Reviews</li><li>Photos &amp; updates</li></ul><span class="big">06</span></div>
+    <div class="s b-wa"><div class="top"><span class="no">07</span><span class="pl">In every plan</span></div><h3>Email &amp; WhatsApp automation</h3><p>Every lead answered in seconds.</p><ul><li>Instant lead replies</li><li>Follow-up workflows</li><li>Call tasks</li><li>Lead dashboards</li></ul><span class="big">07</span></div>
+    <div class="s b-ai"><div class="top"><span class="no">08</span><span class="pl">In every plan</span></div><h3>AI ad creatives</h3><p>Fresh creative, tested every month.</p><ul><li>Ad images</li><li>Ad videos</li><li>Ad copy</li><li>Creative testing</li></ul><span class="big">08</span></div>
+  </div>
+  <div class="foot"><span><b>Scape</b>Media · Client brochure</span><span>03</span></div>
+</section>
+
+<!-- 4 PROCESS -->
+<section class="pg dark">
+  <p class="ey">How we work</p>
+  <h2>Four steps.<br><span class="red">No guesswork.</span></h2>
+  <p class="lead">Nothing goes live without tracking. Nothing gets spent without a plan you’ve agreed to.</p>
+  <div class="steps">
+    <div class="st"><span class="k">01</span><div><h3>Strategy</h3><p>Audit, offer, audience and budget plan, agreed in writing before any spend.</p><ul><li>Account &amp; tracking audit</li><li>Offer and audience</li><li>Budget plan</li></ul></div></div>
+    <div class="st"><span class="k">02</span><div><h3>Creative</h3><p>Ad images, videos and copy in your brand style, with several angles to test.</p><ul><li>Hooks and angles</li><li>Images, videos, copy</li><li>Landing page</li></ul></div></div>
+    <div class="st"><span class="k">03</span><div><h3>Launch</h3><p>Tracking checked, campaigns live, and every lead routed to WhatsApp and your team.</p><ul><li>Pixel, CAPI, GA4 checks</li><li>Campaigns live</li><li>Lead routing</li></ul></div></div>
+    <div class="st"><span class="k">04</span><div><h3>Optimise</h3><p>Weekly cuts and scaling. Budget moves to what brings customers, not clicks.</p><ul><li>Weekly optimisation</li><li>Creative refresh</li><li>Monthly review</li></ul></div></div>
+  </div>
+  <div class="promise">
+    <div><b>Full tracking</b><span>Meta Pixel, Conversions API and GA4 set up before launch.</span></div>
+    <div><b>Clear reports</b><span>Cost per lead and return on ad spend, in plain numbers.</span></div>
+    <div><b>Your ad spend</b><span>Paid directly to Meta or Google, never through us.</span></div>
+  </div>
+  <div class="foot"><span><b>Scape</b>Media · Client brochure</span><span>04</span></div>
+</section>
+
+<!-- 5 PLANS -->
+<section class="pg">
+  <p class="ey">Growth plans</p>
+  <h2>Clear plans.<br><span class="red">No hidden work.</span></h2>
+  <div class="plans">
+    <div class="p">
+      <h3>Starter</h3><p class="who">One channel, done properly. For a single store starting paid ads.</p>
+      <p class="price">₹20,000<small> /month</small></p><p class="setup">+ ad spend · ₹3,000 one-time setup</p>
+      <ul><li>Meta Ads on Facebook &amp; Instagram</li><li>8 ad creatives a month, 2 reels</li><li>Pixel &amp; Conversions API setup</li><li>Instant WhatsApp reply to every lead</li><li>Google Business Profile tune-up</li><li>Monthly report</li></ul>
+    </div>
+    <div class="p rec"><span class="badge">Recommended</span>
+      <h3>Growth</h3><p class="who">Two channels plus follow-up. For businesses ready for daily leads.</p>
+      <p class="price">₹35,000<small> /month</small></p><p class="setup">+ ad spend · ₹15,000 one-time setup</p>
+      <ul><li>Meta + Google Ads</li><li>12 ad creatives a month, 4 reels</li><li>1 landing page, built at setup</li><li>Business email on your domain</li><li>GA4 &amp; full conversion tracking</li><li>WhatsApp + email follow-up flows</li><li>Monthly Google profile posts &amp; review replies</li><li>Report every 2 weeks + monthly call</li></ul>
+    </div>
+    <div class="p">
+      <h3>Scale</h3><p class="who">Every channel, fully automated. For dealerships and multi-location brands.</p>
+      <p class="price">₹55,000<small> /month</small></p><p class="setup">+ ad spend · ₹25,000 one-time setup</p>
+      <ul><li>Meta + Google + Snapchat or Spotify</li><li>20 ad creatives a month, 8 reels + AI video ads</li><li>Full business website + up to 3 landing pages</li><li>Business email on your domain</li><li>Lead dashboard with call tasks</li><li>Weekly creative A/B testing</li><li>Monthly competitor ad scan</li><li>Weekly report + weekly call</li></ul>
+    </div>
+  </div>
+  <div class="note">
+    <div><b>GST extra</b>All plan prices are monthly and exclude GST. Final quote after the free audit.</div>
+    <div><b>Ad spend separate</b>Paid by you directly to Meta, Google, Snapchat or Spotify. We suggest a budget after the audit.</div>
+    <div><b>No fake promises</b>No honest agency can guarantee leads. We guarantee tracking, weekly optimisation and clear reports.</div>
+  </div>
+  <div class="foot"><span><b>Scape</b>Media · Client brochure</span><span>05</span></div>
+</section>
+
+<!-- 6 BACK / CTA -->
+<section class="pg dark back">
+  <div class="glow"></div>
+  <div class="in">
+    <img class="logo" src="../2030/assets/img/logo-light.png" alt="ScapeMedia">
+    <p class="ey" style="margin-top:16mm">Free growth audit</p>
+    <h2>Ready to stop<br><span class="red">boosting?</span></h2>
+    <p class="lead">Book a free, no-obligation audit. You get a clear plan, whether you work with us or not.</p>
+    <div class="get">
+      <div><i>01</i><b>Ad account check<span>What’s wasting money and what’s working.</span></b></div>
+      <div><i>02</i><b>Competitor ad scan<span>What brands in your market are running right now.</span></b></div>
+      <div><i>03</i><b>90-day growth plan<span>Channels, budget and the plan that fits you.</span></b></div>
+    </div>
+  </div>
+  <div class="contact">
+    <div class="rows">
+      <div><span>WhatsApp / Call</span><b>+91 96825 14271</b></div>
+      <div><span>Email</span><b>karan@scapemedia.in</b></div>
+      <div><span>Website</span><b>www.scapemedia.in</b></div>
+      <div><span>Instagram</span><b>@karantargotra.a</b></div>
+    </div>
+    <div class="qr"><img src="qr-wa.svg" alt="WhatsApp QR"><span>Scan to WhatsApp</span></div>
+  </div>
+  <div class="foot"><span><b>Scape</b>Media · Jammu, J&amp;K</span><span>Prices valid Dec 2026 · GST extra</span></div>
+</section>
+
+</body>
+</html>
