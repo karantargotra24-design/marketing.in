@@ -43,7 +43,24 @@
   addEventListener('keydown', e => { if (e.key === 'Escape' && !mnav.hidden) setMenu(false); });
   new IntersectionObserver(([en]) => fab.classList.toggle('hide', en.isIntersecting), { threshold: .2 }).observe(contact);
   const navLinks = $$('.nav a');
-  const secObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
+  /* nav: red liquid pill stretches from link to link */
+  const nav = $('.nav'); let navHover = false, navGo = () => {};
+  if (nav) {
+    const blob = document.createElement('span'); blob.className = 'nav-blob'; blob.setAttribute('aria-hidden', 'true'); nav.prepend(blob);
+    let lastL = null;
+    navGo = a => {
+      navLinks.forEach(l => l.classList.toggle('bl', l === a));
+      if (!a || !a.offsetWidth) { blob.classList.remove('on'); return; }
+      const l = a.offsetLeft, r = nav.clientWidth - l - a.offsetWidth, fwd = lastL !== null && l > lastL;
+      if (!blob.classList.contains('on') || lastL === null) { blob.style.transition = 'none'; blob.style.setProperty('--l', l + 'px'); blob.style.setProperty('--r', r + 'px'); void blob.offsetWidth; blob.style.transition = ''; }
+      blob.style.setProperty('--dl', fwd ? '.12s' : '0s'); blob.style.setProperty('--dr', fwd ? '0s' : '.12s');
+      blob.style.setProperty('--l', l + 'px'); blob.style.setProperty('--r', r + 'px'); blob.classList.add('on'); lastL = l;
+    };
+    nav.addEventListener('pointerover', e => { const a = e.target.closest('a'); if (a) { navHover = true; navGo(a); } });
+    nav.addEventListener('pointerleave', () => { navHover = false; navGo($('.nav a.on')); });
+    addEventListener('resize', () => navGo($('.nav a.bl')));
+  }
+  const secObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) { navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id)); if (!navHover) navGo($('.nav a.on')); } }), { rootMargin: '-45% 0px -50% 0px' });
   ['work', 'services', 'system', 'plans', 'about'].forEach(id => $('#' + id) && secObs.observe($('#' + id)));
 
   /* creative wall: duplicate each column so it can loop upward without a gap */
@@ -130,28 +147,21 @@
   $('.ind-rail').addEventListener('pointerleave', () => { icHover = false; });
   if (!SMALL.matches && !RM) new IntersectionObserver(([en]) => { clearInterval(icTimer); if (en.isIntersecting) icTimer = setInterval(() => !icHover && !paused && setIc((icI + 1) % ics.length), 2600); }, { threshold: .3 }).observe($('.ind-rail'));
 
-  /* process */
-  const PR = [
-    ['Strategy', 'Audit, offer, audience and budget plan, agreed in writing before any spend.', ['Account & tracking audit', 'Offer and audience', 'Budget plan']],
-    ['Creative', 'Ad images, videos and copy in your brand style, with several angles to test.', ['Hooks and angles', 'Images, videos, copy', 'Landing page']],
-    ['Launch', 'Tracking checked, campaigns live, and every lead routed to WhatsApp and your team.', ['Pixel, CAPI, GA4 checks', 'Campaigns live', 'Lead routing']],
-    ['Optimise', 'Weekly cuts and scaling. Budget moves to what brings customers, not clicks.', ['Weekly optimisation', 'Creative refresh', 'Monthly review']]
-  ];
-  const tabs = $$('#prDots button'), card = $('#prCard');
-  let pi = 0, prTimer;
-  const setPr = i => {
-    pi = (i + 4) % 4; const [t, p, l] = PR[pi];
-    tabs.forEach((b, j) => b.setAttribute('aria-selected', j === pi));
-    $('#prNum').textContent = '0' + (pi + 1); $('#prT').textContent = t; $('#prP').textContent = p;
-    $('#prL').innerHTML = l.map(x => `<li>${x.replace('&', '&amp;')}</li>`).join('');
-    card.classList.remove('sw'); void card.offsetWidth; card.classList.add('sw');
+  /* process: scrolling fills the timeline and lights each step in turn */
+  const pf = $('#pf'), pfSteps = $$('.pf-step'), pfDots = $$('.pf-line b'), pfNow = $('#pfNow'), NARROW = matchMedia('(max-width: 1100px)');
+  let pfCur = -2, pfTick = 0;
+  const pfUpdate = () => {
+    pfTick = 0; if (!pf) return;
+    const r = pf.getBoundingClientRect(), vh = innerHeight;
+    const p = Math.min(1, Math.max(0, NARROW.matches ? (vh * .6 - r.top) / r.height : (vh * .85 - r.top) / (vh * .55)));
+    pf.style.setProperty('--p', p.toFixed(3));
+    let cur = -1;
+    pfSteps.forEach((s, k) => { const d = p >= k / 4 + .02; s.classList.toggle('done', d); if (pfDots[k]) pfDots[k].classList.toggle('done', d); if (d) cur = k; });
+    pfSteps.forEach((s, k) => { s.classList.toggle('on', k === cur); if (pfDots[k]) pfDots[k].classList.toggle('on', k === cur); });
+    if (cur !== pfCur) { pfCur = cur; pfNow.textContent = '0' + Math.max(1, cur + 1); pfNow.classList.remove('tk'); void pfNow.offsetWidth; pfNow.classList.add('tk'); }
   };
-  tabs.forEach((b, i) => b.addEventListener('click', () => { setPr(i); restartPr(); }));
-  $('#prPrev').addEventListener('click', () => { setPr(pi - 1); restartPr(); });
-  $('#prNext').addEventListener('click', () => { setPr(pi + 1); restartPr(); });
-  const prDots = $('#prDots');
-  const restartPr = () => { clearInterval(prTimer); prDots.classList.remove('run'); if (RM) return; void prDots.offsetWidth; prDots.classList.add('run'); prTimer = setInterval(() => { if (!paused) { setPr(pi + 1); prDots.classList.remove('run'); void prDots.offsetWidth; prDots.classList.add('run'); } }, 5200); };
-  new IntersectionObserver(([en]) => { if (en.isIntersecting) restartPr(); else { clearInterval(prTimer); prDots.classList.remove('run'); } }, { threshold: .4 }).observe(card);
+  addEventListener('scroll', () => { if (!pfTick) pfTick = requestAnimationFrame(pfUpdate); }, { passive: true });
+  addEventListener('resize', pfUpdate); pfUpdate();
 
   /* counters */
   const fmt = (v, el) => (el.dataset.pre || '') + (+el.dataset.dec ? v.toFixed(+el.dataset.dec) : Math.round(v).toLocaleString('en-IN')) + (el.dataset.suf || '');
@@ -234,8 +244,7 @@
     gsap.from('.ab-stats > div, .ab-sig', { x: 60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.ab-tx', start: 'top 85%' } });
     /* creative wall: columns drift at different speeds */
     /* process: step tabs rise in, card wipes open */
-    gsap.from('.pr-dots button', { y: 40, opacity: 0, stagger: .1, duration: .9, ease: 'expo.out', scrollTrigger: { trigger: '.pr-dots', start: 'top 85%' } });
-    gsap.fromTo('.pr-card', { clipPath: 'inset(100% 0 0 0 round 16px)' }, { clipPath: 'inset(0% 0 0 0 round 16px)', duration: 1.3, ease: 'expo.inOut', scrollTrigger: { trigger: '.pr-card', start: 'top 85%' } });
+    gsap.from('.pf-step', { y: 90, rotateX: -25, opacity: 0, transformPerspective: 1000, transformOrigin: '50% 100%', stagger: .12, duration: 1.1, ease: 'expo.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: '.pf', start: 'top 85%' } });
     gsap.from('.cw-v', { scale: .8, opacity: 0, stagger: .06, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.cwall', start: 'top 70%' } });
     /* service reels: phone straightens as card arrives */
     $$('.sv-phone').forEach(ph => gsap.fromTo(ph, { rotate: -12, y: 80 }, { rotate: -3, y: 0, ease: 'none', scrollTrigger: { trigger: ph.closest('.sv'), start: 'top bottom', end: 'top 30%', scrub: true } }));
@@ -244,7 +253,7 @@
     /* audit: headline letters, checklist, form slide */
     /* play-once reveals driven by IntersectionObserver (robust near page end) */
     const onView = (sel, vars) => { const els = $$(sel); if (!els.length) return; const { stagger, duration, ease, ...fr } = vars; const to = { stagger, duration, ease, paused: true, clearProps: 'transform,opacity' }; Object.keys(fr).forEach(k => to[k] = k === 'opacity' ? 1 : 0); els.forEach(e => e.style.transition = 'none'); const tw = gsap.fromTo(els, fr, { ...to, onComplete: () => els.forEach(e => e.style.transition = '') }); const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { tw.play(); io.disconnect(); } }, { threshold: .15 }); io.observe(els[0].parentElement); };
-    onView('.ct-get li', { x: -60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out' });
+    onView('.ct-get li', { y: 24, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out' });
     onView('.form', { y: 120, rotate: 3, opacity: 0, duration: 1.3, ease: 'expo.out' });
     gsap.to('.ct-marq', { xPercent: -25, ease: 'none', scrollTrigger: { trigger: '.cta', start: 'top bottom', end: 'bottom top', scrub: true } });
     gsap.to('.ct-badge', { rotate: 360, ease: 'none', scrollTrigger: { trigger: '.cta', start: 'top bottom', end: 'bottom top', scrub: true } });
