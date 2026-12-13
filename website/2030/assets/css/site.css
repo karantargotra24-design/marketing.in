@@ -139,7 +139,7 @@ h3{font-size:var(--h3);font-weight:700;letter-spacing:-.02em;line-height:1.2}
 
 /* clients v3: pinned horizontal reel track */
 .clients{position:relative;overflow:hidden}
-.cl-pin{height:100vh;height:100svh;display:flex;align-items:center;overflow:hidden}
+.cl-pin{height:100vh;height:100svh;display:flex;align-items:center;overflow:hidden;padding-top:var(--hdr)}
 .cl-track{display:flex;align-items:center;gap:clamp(20px,2.5vw,40px);padding:0 max(var(--pad),calc((100vw - 1320px)/2 + var(--pad)));will-change:transform}
 .cl-intro{flex:0 0 clamp(320px,34vw,480px)}
 .cl-intro h2{font-size:clamp(46px,6vw,96px)}
@@ -148,7 +148,7 @@ h3{font-size:var(--h3);font-weight:700;letter-spacing:-.02em;line-height:1.2}
 .cl-hint i{font-style:normal;animation:nudge 1.4s ease-in-out infinite}
 @keyframes nudge{50%{transform:translateX(8px)}}
 .cr{flex:0 0 auto;width:clamp(250px,22vw,320px);transform-style:preserve-3d;transition:transform .5s var(--ease)}
-.cr-up{margin-top:-80px}
+.cr-up{margin-top:-60px}
 .cr-ph{position:relative;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#151515;border:4px solid #222;transition:border-color .4s}
 .cr-ph.live{border-color:var(--red)}
 .cr-ph video{width:100%;height:100%;object-fit:cover}
