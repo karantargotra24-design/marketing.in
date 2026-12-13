@@ -61,7 +61,7 @@
     addEventListener('resize', () => navGo($('.nav a.bl')));
   }
   const secObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) { navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id)); if (!navHover) navGo($('.nav a.on')); } }), { rootMargin: '-45% 0px -50% 0px' });
-  ['work', 'services', 'system', 'plans', 'about'].forEach(id => $('#' + id) && secObs.observe($('#' + id)));
+  ['work', 'services', 'system', 'plans', 'about', 'contact'].forEach(id => $('#' + id) && secObs.observe($('#' + id)));
 
   /* creative wall: duplicate each column so it can loop upward without a gap */
   $$('.cw-col').forEach(c => [...c.children].forEach(f => { const k = f.cloneNode(true); k.setAttribute('aria-hidden', 'true'); c.appendChild(k); }));
