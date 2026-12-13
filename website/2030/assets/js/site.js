@@ -108,7 +108,7 @@
       cur.querySelector('span').textContent = ph ? (t.closest('.cr-ph') ? 'Sound' : 'Watch') : '';
     });
     /* 3D tilt on cards */
-    $$('.sv, .cr, .pl').forEach(el => {
+    $$('.cr, .pl').forEach(el => {
       el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width - .5, py = (e.clientY - r.top) / r.height - .5; el.style.transform = `perspective(900px) rotateY(${px * 8}deg) rotateX(${-py * 8}deg) translateZ(0)`; });
       el.addEventListener('pointerleave', () => { el.style.transform = ''; });
     });
@@ -118,28 +118,27 @@
     hp.addEventListener('pointerleave', () => { hp.style.setProperty('--mx', 0); hp.style.setProperty('--my', 0); });
   }
 
-  /* philosophy switch */
-  const sw = $('.switch'), pairs = $('#pairs'), phv = $('#phVis');
-  const setMode = m => {
-    pairs.dataset.mode = m; phv.dataset.mode = m; sw.classList.toggle('scale', m === 'scale');
-    $('#swB').classList.toggle('on', m === 'boost'); $('#swS').classList.toggle('on', m === 'scale');
-    $('#swB').setAttribute('aria-pressed', m === 'boost'); $('#swS').setAttribute('aria-pressed', m === 'scale');
-    if (m === 'scale') { phv.classList.remove('in'); void phv.offsetWidth; phv.classList.add('in'); }
-  };
-  $('#swB').addEventListener('click', () => setMode('boost'));
-  $('#swS').addEventListener('click', () => setMode('scale'));
-  sw.classList.add('scale');
-  new IntersectionObserver(([en], o) => { if (en.isIntersecting) { setMode('boost'); setTimeout(() => setMode('scale'), RM ? 0 : 1400); o.disconnect(); } }, { threshold: .45 }).observe(phv);
+  /* philosophy: words flip as each row reaches the middle of the screen */
+  const flipObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) { en.target.classList.add('on'); flipObs.unobserve(en.target); } }), { rootMargin: '0px 0px -35% 0px', threshold: .6 });
+  $$('#flip li').forEach((li, i) => { if (RM) li.classList.add('on'); else { li.style.transitionDelay = ''; flipObs.observe(li); } });
+
+  /* industries: expanding panels (hover or tap), auto-cycle on desktop */
+  const ics = $$('.ic'); let icHover = false, icI = 0, icTimer;
+  const setIc = k => { icI = k; ics.forEach((c, i) => c.classList.toggle('act', i === k)); };
+  ics.forEach((c, i) => { c.addEventListener('pointerenter', () => { icHover = true; setIc(i); }); c.addEventListener('click', () => setIc(i)); });
+  $('.ind-rail').addEventListener('pointerleave', () => { icHover = false; });
+  if (!SMALL.matches && !RM) new IntersectionObserver(([en]) => { clearInterval(icTimer); if (en.isIntersecting) icTimer = setInterval(() => !icHover && !paused && setIc((icI + 1) % ics.length), 2600); }, { threshold: .3 }).observe($('.ind-rail'));
 
   /* growth system */
   const steps = $$('#sysSteps li'), media = $$('.sys-media .sm'), bar = $('#sysBar');
-  let cur = -1;
+  let cur = -1, sysSeen = false;
   const setStep = k => {
     if (k === cur) return; cur = k;
     steps.forEach((s, i) => s.classList.toggle('on', i === k));
     media.forEach((m, i) => {
       const on = i === k; m.classList.toggle('on', on);
-      if (m.tagName === 'VIDEO') { if (on) { loadVid(m); m.currentTime = 0; tryPlay(m); } else m.pause(); }
+      const v = m.querySelector('video'); if (v) { if (on && sysSeen) { loadVid(v); tryPlay(v); } else v.pause(); }
+      if (on && !m.querySelector('video')) { m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); }
     });
     bar.style.width = (k + 1) * 25 + '%';
   };
@@ -147,6 +146,7 @@
   setStep(0);
   let sysTimer;
   const sysSec = $('#system');
+  new IntersectionObserver(([en]) => { const v = $('.sm-ad video'); if (en.isIntersecting && !SAVE) { sysSeen = true; if (cur === 0) { loadVid(v); tryPlay(v); } } else v.pause(); }, { rootMargin: '200px' }).observe(sysSec);
   if (SMALL.matches) {
     new IntersectionObserver(([en]) => { clearInterval(sysTimer); if (en.isIntersecting && !RM) sysTimer = setInterval(() => !paused && setStep((cur + 1) % 4), 3800); }, { threshold: .3 }).observe(sysSec);
   } else {
@@ -188,7 +188,7 @@
   $$('[data-count]').forEach(el => cObs.observe(el));
   
   /* reveal */
-  const rvTargets = $$('.sh, .sh-row, .ph-tx, .sys-steps li, .ab-tx, .pl, .fq details, .ct-tx, .form, .ic');
+  const rvTargets = $$('.sh, .sh-row, .sys-steps li, .pl, .fq details, .ct-tx, .form');
   rvTargets.forEach(el => el.classList.add('rv'));
   const rvObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); rvObs.unobserve(en.target); } }), { threshold: .12 });
   rvTargets.forEach(el => rvObs.observe(el));
@@ -244,14 +244,23 @@
       const track = $('#clTrack'), pin = $('#clPin');
       const dist = () => track.scrollWidth - innerWidth;
       const tw = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: pin, start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .8, invalidateOnRefresh: true, anticipatePin: 1 } });
-      $$('.cr').forEach(c => gsap.fromTo(c, { rotateY: -28, scale: .86, opacity: .4 }, { rotateY: 0, scale: 1, opacity: 1, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: tw, start: 'left 100%', end: 'left 45%', scrub: true } }));
-      $$('.ap2').forEach(el => gsap.to(el, { yPercent: -18, ease: 'none', scrollTrigger: { trigger: '.about', start: 'top bottom', end: 'bottom top', scrub: true } }));
+      $$('.cr').forEach(c => gsap.fromTo(c, { rotateY: -28, scale: .86 }, { rotateY: 0, scale: 1, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: tw, start: 'left 100%', end: 'left 45%', scrub: true } }));
     });
     gsap.to('.kin-1', { xPercent: -30, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top bottom', end: 'bottom top', scrub: true } });
     gsap.fromTo('.kin-2', { scale: .55, rotate: -4 }, { scale: 1, rotate: 0, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top 85%', end: 'center center', scrub: true } });
     gsap.fromTo('.kin-3', { xPercent: -30 }, { xPercent: 0, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top bottom', end: 'bottom top', scrub: true } });
     gsap.from('.ft-word', { yPercent: 25, ease: 'none', scrollTrigger: { trigger: '.ft', start: 'top bottom', end: 'bottom bottom', scrub: true } });
-    $$('.ic').forEach((el, i) => gsap.fromTo(el, { clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0% 0 0 0)', duration: 1.1, ease: 'expo.out', delay: (i % 6) * .07, scrollTrigger: { trigger: el, start: 'top 90%' } }));
+    $$('.ic').forEach((el, i) => gsap.fromTo(el, { clipPath: 'inset(100% 0 0 0 round 20px)' }, { clipPath: 'inset(0% 0 0 0 round 20px)', duration: 1.2, ease: 'expo.out', delay: i * .06, scrollTrigger: { trigger: '.ind-rail', start: 'top 85%' } }));
+    /* services: each card shrinks and dims as the next one stacks on top */
+    const svs = $$('.stack .sv');
+    svs.forEach((c, i) => { const nx = svs[i + 1]; if (!nx) return; gsap.fromTo(c, { scale: 1, filter: 'brightness(1)' }, { scale: .9, filter: 'brightness(.45)', ease: 'none', scrollTrigger: { trigger: nx, start: 'top bottom', end: 'top 20%', scrub: true } }); });
+    svs.forEach(c => gsap.from(c.querySelectorAll('h3, p, li'), { y: 40, opacity: 0, stagger: .05, duration: .8, ease: 'expo.out', scrollTrigger: { trigger: c, start: 'top 70%' } }));
+    /* founder: photo wipes open and zooms out, lines slide in */
+    gsap.fromTo('.ab-ph', { clipPath: 'inset(0 0 100% 0 round 24px)' }, { clipPath: 'inset(0 0 0% 0 round 24px)', duration: 1.4, ease: 'expo.inOut', scrollTrigger: { trigger: '.about', start: 'top 70%' } });
+    gsap.fromTo('.ab-ph img', { scale: 1.35 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.about', start: 'top bottom', end: 'center center', scrub: true } });
+    gsap.from('.creed li, .ab-sig', { x: 60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.creed', start: 'top 80%' } });
+    /* growth phone tilts with scroll */
+    gsap.fromTo('.sys-phone', { rotate: -10, y: 40 }, { rotate: 4, y: -40, ease: 'none', scrollTrigger: { trigger: '#system', start: 'top bottom', end: 'bottom top', scrub: true } });
     $$('.sec h2, .cta h2').forEach(h => gsap.from(h, { y: 60, opacity: 0, skewY: 4, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: h, start: 'top 88%' } }));
     /* marquee reacts to scroll speed */
     const strip = $('.strip'); let skew = 0;
