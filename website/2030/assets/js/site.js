@@ -36,9 +36,9 @@
     intro.classList.add('out'); document.documentElement.style.overflow = '';
     setTimeout(() => intro.remove(), 1000);
   };
-  if (RM || SAVE || sessionStorage.getItem('sm_intro')) intro.remove();
+  let skipIntro = false; try { skipIntro = !!sessionStorage.getItem('sm_intro'); } catch (e) {}
+  if (RM || SAVE || skipIntro) intro.remove();
   else {
-    sessionStorage.setItem('sm_intro', '1');
     document.documentElement.style.overflow = 'hidden';
     $('#introSkip').tabIndex = 0; $('#introSkip').addEventListener('click', endIntro);
     requestAnimationFrame(() => intro.classList.add('go'));
@@ -93,7 +93,7 @@
 
   /* global pause */
   const pa = $('#pauseAll');
-  pa.addEventListener('click', () => {
+  if (pa) pa.addEventListener('click', () => {
     paused = !paused; document.documentElement.classList.toggle('paused', paused);
     pa.textContent = paused ? 'Resume motion' : 'Pause motion'; pa.setAttribute('aria-pressed', paused);
     if (paused) $$('video').forEach(v => v.pause()); else hVids.forEach(v => v.dataset.loaded && tryPlay(v));
