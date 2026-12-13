@@ -258,7 +258,12 @@
     /* founder: photo wipes open and zooms out, lines slide in */
     gsap.fromTo('.ab-ph', { clipPath: 'inset(0 0 100% 0 round 24px)' }, { clipPath: 'inset(0 0 0% 0 round 24px)', duration: 1.4, ease: 'expo.inOut', scrollTrigger: { trigger: '.about', start: 'top 70%' } });
     gsap.fromTo('.ab-ph img', { scale: 1.35 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.about', start: 'top bottom', end: 'center center', scrub: true } });
-    gsap.from('.creed li, .ab-sig', { x: 60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.creed', start: 'top 80%' } });
+    gsap.from('.story p, .ab-stats > div, .ab-sig', { x: 60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.story', start: 'top 85%' } });
+    /* creative wall: columns drift at different speeds */
+    const sm = SMALL.matches; $$('.cw-col').forEach((c, i) => gsap.fromTo(c, { yPercent: i === 1 ? (sm ? 8 : 18) : -4 }, { yPercent: i === 1 ? (sm ? -6 : -22) : (sm ? -14 : -34), ease: 'none', scrollTrigger: { trigger: '.cwall', start: 'top bottom', end: 'bottom top', scrub: true } }));
+    gsap.from('.cw-v', { scale: .8, opacity: 0, stagger: .06, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.cwall', start: 'top 70%' } });
+    /* service reels: phone straightens as card arrives */
+    $$('.sv-phone').forEach(ph => gsap.fromTo(ph, { rotate: -12, y: 80 }, { rotate: -3, y: 0, ease: 'none', scrollTrigger: { trigger: ph.closest('.sv'), start: 'top bottom', end: 'top 30%', scrub: true } }));
     /* growth phone tilts with scroll */
     gsap.fromTo('.sys-phone', { rotate: -10, y: 40 }, { rotate: 4, y: -40, ease: 'none', scrollTrigger: { trigger: '#system', start: 'top bottom', end: 'bottom top', scrub: true } });
     $$('.sec h2, .cta h2').forEach(h => gsap.from(h, { y: 60, opacity: 0, skewY: 4, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: h, start: 'top 88%' } }));

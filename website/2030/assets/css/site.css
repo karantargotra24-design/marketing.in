@@ -528,3 +528,60 @@ html.paused *,html.paused *::before,html.paused *::after{animation-play-state:pa
   .fl-w s{transform:translateY(-110%)}.fl-w b{transform:none}.flip li em{opacity:1;transform:none}
   .wa-b p,.crm li{opacity:1;transform:none}.lp-f em{width:100%}
 }
+
+/* ===== v5 ===== */
+/* client type cards with photos */
+.cr-img{position:relative;isolation:isolate}
+.cr-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform 1.4s var(--ease)}
+.cr:hover .cr-img img{transform:scale(1.07)}
+.cr-img::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.1) 35%,rgba(0,0,0,.75))}
+.cr-type:not(.cr-red) .cr-img{color:#fff}
+.cr-red .cr-img::before{background:linear-gradient(180deg,rgba(230,0,0,.55),rgba(230,0,0,.15) 40%,rgba(120,0,0,.85));mix-blend-mode:normal}
+.cr-red .cr-img img{object-position:50% 20%;filter:grayscale(1) contrast(1.1)}
+.cr-red .cr-img b{text-shadow:0 6px 30px rgba(0,0,0,.35)}
+
+/* services: platform colours */
+.b-meta{background:linear-gradient(135deg,#0866FF 0%,#0a4fd6 55%,#7b2ff7 100%);color:#fff}
+.b-google{background:#fff;color:#202124}
+.b-google h3{background:linear-gradient(90deg,#4285F4 0 25%,#EA4335 25% 50%,#FBBC05 50% 75%,#34A853 75%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.b-google .sv-t li{border-color:#dadce0;color:#3c4043}
+.b-google::after{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#4285F4 0 25%,#EA4335 25% 50%,#FBBC05 50% 75%,#34A853 75%)}
+.b-snap{background:#FFFC00;color:#000}
+.b-spot{background:linear-gradient(160deg,#1DB954 0%,#138a3c 45%,#121212 100%);color:#fff}
+.b-web{background:var(--red-ink);color:#fff}
+.b-gbp{background:#E8F0FE;color:#174ea6}
+.b-gbp .sv-t li{border-color:#174ea6}
+.b-wa{background:linear-gradient(150deg,#25D366 0%,#128C7E 60%,#075E54 100%);color:#fff}
+.b-ai{background:radial-gradient(120% 120% at 100% 0,#ff3d00 0,#c2005f 45%,#2a0a4a 100%);color:#fff}
+.sv-reel{display:grid;place-items:center;background:rgba(0,0,0,.18)}
+.b-google .sv-reel,.b-snap .sv-reel,.b-gbp .sv-reel{background:rgba(0,0,0,.08)}
+.sv-phone{position:relative;height:88%;aspect-ratio:9/16;border-radius:24px;border:5px solid #111;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.45);transform:rotate(-3deg)}
+.sv-phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:none!important}
+.sv-tag{position:absolute;right:14px;bottom:14px;background:rgba(0,0,0,.72);color:#fff;font-size:11.5px;font-weight:600;padding:6px 10px;border-radius:6px}
+
+/* creative wall */
+.cwall{overflow:hidden;position:relative}
+.cw-in{display:grid;grid-template-columns:.8fr 1.4fr;gap:clamp(30px,5vw,80px);align-items:center;max-width:1440px;margin:0 auto;padding:0 var(--pad);height:min(130vh,1200px)}
+.cw-tx p{margin:18px 0 28px;max-width:36ch;color:var(--mute-d)}
+.cw-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;height:100%;overflow:hidden;mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
+.cw-col{display:flex;flex-direction:column;gap:14px;will-change:transform}
+.cw-col:nth-child(2){margin-top:-30%}
+.cw-v{margin:0;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#151515;border:3px solid #222}
+.cw-v video{width:100%;height:100%;object-fit:cover}
+
+/* founder story */
+.story{margin-top:30px;display:flex;flex-direction:column;gap:16px;max-width:52ch}
+.story p{font-size:clamp(17px,1.45vw,21px);line-height:1.55;color:#d6d6d6}
+.story b{color:#fff;font-weight:800}
+.story b.red{color:var(--red)}
+.ab-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:30px;padding-top:24px;border-top:1px solid #2a2a2a}
+.ab-stats b{display:block;font-size:clamp(28px,2.8vw,42px);font-weight:900;letter-spacing:-.05em;line-height:1}
+.ab-stats span{font-size:13px;color:var(--mute-d)}
+
+@media (max-width:760px){
+  .sv-reel{min-height:300px}
+  .sv-phone{height:92%;max-height:340px}
+  .cw-in{grid-template-columns:1fr;height:auto;padding:var(--sec) var(--pad)}
+  .cw-grid{height:640px}
+  .ab-stats{grid-template-columns:repeat(3,1fr);gap:10px}
+}
