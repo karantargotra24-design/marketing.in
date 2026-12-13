@@ -28,7 +28,7 @@
   $('#yr').textContent = new Date().getFullYear();
 
   /* intro: layered logo build, then the logo flies into the header. Once per session; off for reduced motion / data saver */
-  const intro = $('#intro'); const INTRO = 2650;
+  const intro = $('#intro'); const INTRO = 2550;
   const endIntro = () => {
     if (!intro.isConnected || intro.classList.contains('out')) return;
     const lg = $('#inLg'), dest = $('.hdr .logo img');
@@ -36,15 +36,12 @@
     intro.classList.add('out'); document.documentElement.style.overflow = '';
     setTimeout(() => intro.remove(), 1000);
   };
-  if (RM || SAVE || sessionStorage.getItem('sm_intro')) intro.remove();
+  if (RM || SAVE || SMALL.matches || sessionStorage.getItem('sm_intro')) intro.remove(); /* phones skip it: faster first paint for Core Web Vitals */
   else {
     sessionStorage.setItem('sm_intro', '1');
     document.documentElement.style.overflow = 'hidden';
     $('#introSkip').tabIndex = 0; $('#introSkip').addEventListener('click', endIntro);
     requestAnimationFrame(() => intro.classList.add('go'));
-    const num = $('#inNum'), t0 = performance.now();
-    const tick = t => { const k = Math.min(1, (t - t0) / 1900); num.textContent = Math.round(100 * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
     setTimeout(endIntro, INTRO - 600);
   }
   /* scroll progress */
@@ -229,9 +226,6 @@
       const tw = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: pin, start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .8, invalidateOnRefresh: true, anticipatePin: 1 } });
       $$('.cr').forEach(c => gsap.fromTo(c, { rotateY: -28, scale: .86 }, { rotateY: 0, scale: 1, ease: 'none', scrollTrigger: { trigger: c, containerAnimation: tw, start: 'left 100%', end: 'left 45%', scrub: true } }));
     });
-    gsap.to('.kin-1', { xPercent: -30, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top bottom', end: 'bottom top', scrub: true } });
-    gsap.fromTo('.kin-2', { scale: .55, rotate: -4 }, { scale: 1, rotate: 0, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top 85%', end: 'center center', scrub: true } });
-    gsap.fromTo('.kin-3', { xPercent: -30 }, { xPercent: 0, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top bottom', end: 'bottom top', scrub: true } });
     $$('.ic').forEach((el, i) => gsap.fromTo(el, { clipPath: 'inset(100% 0 0 0 round 20px)' }, { clipPath: 'inset(0% 0 0 0 round 20px)', duration: 1.2, ease: 'expo.out', delay: i * .06, scrollTrigger: { trigger: '.ind-rail', start: 'top 85%' } }));
     /* services: each card shrinks and dims as the next one stacks on top */
     const svs = $$('.stack .sv');

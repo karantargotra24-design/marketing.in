@@ -7,7 +7,7 @@ Static site (HTML/CSS/JS, GSAP + ScrollTrigger + Lenis self-hosted). No build st
 
 ## Before going live (needs Karan's approval)
 1. Add Meta Pixel ID / GA4 ID in `index.html` (`window.SM`) and load the tags (none are loaded today).
-2. Fill plan inclusions in `index.html` (search "Inclusions to be added").
+2. Confirm the DRAFT plan inclusions (Plans cards, "Compare every feature" table, JSON-LD offers in `<head>`, and `llms.txt`).
 3. Review `privacy.html` and `terms.html` (drafts).
 
 ## Staging, then production (Hostinger)
@@ -18,3 +18,9 @@ Static site (HTML/CSS/JS, GSAP + ScrollTrigger + Lenis self-hosted). No build st
 
 ## Rollback
 Upload the backup zip from step 1 to public_html and extract it (overwrite). Live again in under 5 minutes.
+
+## SEO after launch
+1. Google Search Console: add the `https://www.scapemedia.in` property, verify (DNS TXT via Hostinger), submit `sitemap.xml`.
+2. Request indexing for the home page; check Enhancements → FAQ and Organization show no errors (Rich Results Test).
+3. Google Business Profile: website link → `https://www.scapemedia.in/?utm_source=gbp&utm_medium=organic`.
+4. Bing Webmaster Tools: import from Search Console.
