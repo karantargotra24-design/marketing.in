@@ -27,23 +27,8 @@
   });
   $('#yr').textContent = new Date().getFullYear();
 
-  /* intro: layered logo build, then the logo flies into the header. Once per session; off for reduced motion / data saver */
-  const intro = $('#intro'); const INTRO = 2550;
-  const endIntro = () => {
-    if (!intro.isConnected || intro.classList.contains('out')) return;
-    const lg = $('#inLg'), dest = $('.hdr .logo img');
-    if (lg && dest) { const a = lg.getBoundingClientRect(), d = dest.getBoundingClientRect(); lg.style.transform = `translate(${d.left - a.left}px,${d.top - a.top}px) scale(${d.width / a.width})`; }
-    intro.classList.add('out'); document.documentElement.style.overflow = '';
-    setTimeout(() => intro.remove(), 1000);
-  };
-  let skipIntro = false; try { skipIntro = !!sessionStorage.getItem('sm_intro'); } catch (e) {}
-  if (RM || SAVE || skipIntro) intro.remove();
-  else {
-    document.documentElement.style.overflow = 'hidden';
-    $('#introSkip').tabIndex = 0; $('#introSkip').addEventListener('click', endIntro);
-    requestAnimationFrame(() => intro.classList.add('go'));
-    setTimeout(endIntro, INTRO - 600);
-  }
+  /* opening: header logo builds itself while the page is already usable (no blocking intro) */
+  const hl = $('.hl'); if (hl && !RM) requestAnimationFrame(() => hl.classList.add('go')); else if (hl) hl.classList.add('done');
   /* scroll progress */
   const sp = $('#sprog'); if (sp) { const up = () => { const h = document.documentElement; sp.style.transform = `scaleX(${h.scrollTop / Math.max(1, h.scrollHeight - innerHeight)})`; }; addEventListener('scroll', up, { passive: true }); up(); }
 
@@ -78,7 +63,7 @@
   }), { rootMargin: SMALL.matches ? '0px 100px' : '200px 400px', threshold: SMALL.matches ? .5 : .1 });
   if (!SAVE) vids.forEach(v => vObs.observe(v));
   /* hero phones: entrance after intro */
-  setTimeout(() => $('#heroPhones').classList.add('go'), $('#intro') ? INTRO - 300 : 60);
+  setTimeout(() => $('#heroPhones').classList.add('go'), 60);
   /* hero phones: short silent loops, loaded after page load */
   const hVids = $$('.hero-phones video');
   addEventListener('load', () => { if (RM || SAVE) return; setTimeout(() => hVids.forEach(v => { loadVid(v); tryPlay(v); }), 250); });
@@ -214,7 +199,7 @@
   addEventListener('load', () => {
     if (RM || !window.gsap) return;
     const { gsap } = window; const ST = window.ScrollTrigger; if (ST) gsap.registerPlugin(ST);
-    const delay = $('#intro') ? (INTRO - 450) / 1000 : 0.05;
+    const delay = 0.05;
     gsap.from('.hero h1 .ln > span', { yPercent: 110, rotate: 4, duration: 1.1, stagger: .1, ease: 'expo.out', delay });
     gsap.from('.hero-k, .hero-p, .acts, .hero-stats > div', { y: 30, opacity: 0, duration: .9, stagger: .06, ease: 'power3.out', delay: delay + .3 });
     if (!ST) return;
