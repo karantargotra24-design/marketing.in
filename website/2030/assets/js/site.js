@@ -103,7 +103,7 @@
     const loop = () => { cx += (x - cx) * .2; cy += (y - cy) * .2; cur.style.transform = `translate(${cx}px,${cy}px)`; requestAnimationFrame(loop); }; loop();
     document.addEventListener('pointerover', e => {
       const t = e.target;
-      cur.classList.toggle('big', !!t.closest('a,button,summary,.sys-steps li'));
+      cur.classList.toggle('big', !!t.closest('a,button,summary'));
       const ph = t.closest('.cr-ph,.hp'); cur.classList.toggle('vid', !!ph);
       cur.querySelector('span').textContent = ph ? (t.closest('.cr-ph') ? 'Sound' : 'Watch') : '';
     });
@@ -128,31 +128,6 @@
   ics.forEach((c, i) => { c.addEventListener('pointerenter', () => { icHover = true; setIc(i); }); c.addEventListener('click', () => setIc(i)); });
   $('.ind-rail').addEventListener('pointerleave', () => { icHover = false; });
   if (!SMALL.matches && !RM) new IntersectionObserver(([en]) => { clearInterval(icTimer); if (en.isIntersecting) icTimer = setInterval(() => !icHover && !paused && setIc((icI + 1) % ics.length), 2600); }, { threshold: .3 }).observe($('.ind-rail'));
-
-  /* growth system */
-  const steps = $$('#sysSteps li'), media = $$('.sys-media .sm'), bar = $('#sysBar');
-  let cur = -1, sysSeen = false;
-  const setStep = k => {
-    if (k === cur) return; cur = k;
-    steps.forEach((s, i) => s.classList.toggle('on', i === k));
-    media.forEach((m, i) => {
-      const on = i === k; m.classList.toggle('on', on);
-      const v = m.querySelector('video'); if (v) { if (on && sysSeen) { loadVid(v); tryPlay(v); } else v.pause(); }
-      if (on && !m.querySelector('video')) { m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); }
-    });
-    bar.style.width = (k + 1) * 25 + '%';
-  };
-  steps.forEach((s, i) => { s.tabIndex = 0; s.addEventListener('click', () => setStep(i)); s.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setStep(i); } }); });
-  setStep(0);
-  let sysTimer;
-  const sysSec = $('#system');
-  new IntersectionObserver(([en]) => { const v = $('.sm-ad video'); if (en.isIntersecting && !SAVE) { sysSeen = true; if (cur === 0) { loadVid(v); tryPlay(v); } } else v.pause(); }, { rootMargin: '200px' }).observe(sysSec);
-  if (SMALL.matches) {
-    new IntersectionObserver(([en]) => { clearInterval(sysTimer); if (en.isIntersecting && !RM) sysTimer = setInterval(() => !paused && setStep((cur + 1) % 4), 3800); }, { threshold: .3 }).observe(sysSec);
-  } else {
-    const stObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) setStep(steps.indexOf(en.target)); }), { rootMargin: '-40% 0px -45% 0px' });
-    steps.forEach(s => stObs.observe(s));
-  }
 
   /* process */
   const PR = [
@@ -188,7 +163,7 @@
   $$('[data-count]').forEach(el => cObs.observe(el));
   
   /* reveal */
-  const rvTargets = $$('.sh, .sh-row, .sys-steps li, .pl, .fq details, .ct-tx, .form');
+  const rvTargets = $$('.sh, .sh-row, .fq details');
   rvTargets.forEach(el => el.classList.add('rv'));
   const rvObs = new IntersectionObserver(ens => ens.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); rvObs.unobserve(en.target); } }), { threshold: .12 });
   rvTargets.forEach(el => rvObs.observe(el));
@@ -249,7 +224,6 @@
     gsap.to('.kin-1', { xPercent: -30, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top bottom', end: 'bottom top', scrub: true } });
     gsap.fromTo('.kin-2', { scale: .55, rotate: -4 }, { scale: 1, rotate: 0, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top 85%', end: 'center center', scrub: true } });
     gsap.fromTo('.kin-3', { xPercent: -30 }, { xPercent: 0, ease: 'none', scrollTrigger: { trigger: '.kin', start: 'top bottom', end: 'bottom top', scrub: true } });
-    gsap.from('.ft-word', { yPercent: 25, ease: 'none', scrollTrigger: { trigger: '.ft', start: 'top bottom', end: 'bottom bottom', scrub: true } });
     $$('.ic').forEach((el, i) => gsap.fromTo(el, { clipPath: 'inset(100% 0 0 0 round 20px)' }, { clipPath: 'inset(0% 0 0 0 round 20px)', duration: 1.2, ease: 'expo.out', delay: i * .06, scrollTrigger: { trigger: '.ind-rail', start: 'top 85%' } }));
     /* services: each card shrinks and dims as the next one stacks on top */
     const svs = $$('.stack .sv');
@@ -264,8 +238,18 @@
     gsap.from('.cw-v', { scale: .8, opacity: 0, stagger: .06, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.cwall', start: 'top 70%' } });
     /* service reels: phone straightens as card arrives */
     $$('.sv-phone').forEach(ph => gsap.fromTo(ph, { rotate: -12, y: 80 }, { rotate: -3, y: 0, ease: 'none', scrollTrigger: { trigger: ph.closest('.sv'), start: 'top bottom', end: 'top 30%', scrub: true } }));
-    /* growth phone tilts with scroll */
-    gsap.fromTo('.sys-phone', { rotate: -10, y: 40 }, { rotate: 4, y: -40, ease: 'none', scrollTrigger: { trigger: '#system', start: 'top bottom', end: 'bottom top', scrub: true } });
+    /* plans: cards flip up in 3D, prices count, recommended card floats */
+    gsap.fromTo('.pl', { rotateX: -70, y: 140, opacity: 0, transformPerspective: 1200, transformOrigin: '50% 100%' }, { rotateX: 0, y: 0, opacity: 1, duration: 1.3, stagger: .14, ease: 'expo.out', scrollTrigger: { trigger: '.pl-grid', start: 'top 82%' } });
+    /* audit: headline letters, checklist, form slide */
+    /* play-once reveals driven by IntersectionObserver (robust near page end) */
+    const onView = (sel, vars) => { const els = $$(sel); if (!els.length) return; const { stagger, duration, ease, ...fr } = vars; const to = { stagger, duration, ease, paused: true, clearProps: 'transform,opacity' }; Object.keys(fr).forEach(k => to[k] = k === 'opacity' ? 1 : 0); els.forEach(e => e.style.transition = 'none'); const tw = gsap.fromTo(els, fr, { ...to, onComplete: () => els.forEach(e => e.style.transition = '') }); const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { tw.play(); io.disconnect(); } }, { threshold: .15 }); io.observe(els[0].parentElement); };
+    onView('.ct-get li', { x: -60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out' });
+    onView('.form', { y: 120, rotate: 3, opacity: 0, duration: 1.3, ease: 'expo.out' });
+    gsap.to('.ct-marq', { xPercent: -25, ease: 'none', scrollTrigger: { trigger: '.cta', start: 'top bottom', end: 'bottom top', scrub: true } });
+    gsap.to('.ct-badge', { rotate: 360, ease: 'none', scrollTrigger: { trigger: '.cta', start: 'top bottom', end: 'bottom top', scrub: true } });
+    /* footer: wordmark letters jump up one by one */
+    onView('.ft-word b', { yPercent: 110, rotate: 12, stagger: .05, duration: 1.1, ease: 'expo.out' });
+    onView('.ft-cta', { y: 60, opacity: 0, duration: 1, ease: 'expo.out' });
     $$('.sec h2, .cta h2').forEach(h => gsap.from(h, { y: 60, opacity: 0, skewY: 4, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: h, start: 'top 88%' } }));
     /* marquee reacts to scroll speed */
     const strip = $('.strip'); let skew = 0;
