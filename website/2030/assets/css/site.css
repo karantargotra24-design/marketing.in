@@ -921,3 +921,7 @@ section[id],footer[id]{scroll-margin-top:calc(var(--hdr) + 8px)}
 @keyframes ctBlobA{0%,100%{transform:translate(0,0) scale(1)}25%{transform:translate(14vw,8vw) scale(1.2)}50%{transform:translate(6vw,18vw) scale(.9)}75%{transform:translate(-4vw,6vw) scale(1.1)}}
 @keyframes ctBlobB{0%,100%{transform:translate(0,0) scale(1)}30%{transform:translate(-16vw,-10vw) scale(1.25)}60%{transform:translate(-6vw,-20vw) scale(.95)}80%{transform:translate(-12vw,-4vw) scale(1.1)}}
 @media (prefers-reduced-motion:reduce){.ct-blob.b1,.ct-blob.b2{animation:none}}
+/* brochure download */
+.ct-dl{margin-top:28px;gap:10px}
+.ct-dl small{font-size:12px;font-weight:500;opacity:.65}
+@media (max-width:760px){.ct-dl{width:100%}}
