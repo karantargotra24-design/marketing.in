@@ -925,3 +925,6 @@ section[id],footer[id]{scroll-margin-top:calc(var(--hdr) + 8px)}
 .ct-dl{margin-top:28px;gap:10px}
 .ct-dl small{font-size:12px;font-weight:500;opacity:.65}
 @media (max-width:760px){.ct-dl{width:100%}}
+/* lift WhatsApp FAB above the hosting badge (bottom ~64px) */
+.wa-fab{bottom:88px}
+@media (max-width:760px){.wa-fab{bottom:80px}}
