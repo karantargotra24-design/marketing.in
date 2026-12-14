@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /404.html
 
-Sitemap: https://www.scapemedia.in/sitemap.xml
+Sitemap: https://scapemedia.in/sitemap.xml

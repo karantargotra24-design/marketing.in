@@ -29,3 +29,9 @@ Upload the backup zip from step 1 to public_html and extract it (overwrite). Liv
 - Project `scapemedia` → https://scapemedia.netlify.app (deploy 6b1ec1c2c4425d838d2eae36). `netlify.toml` sets publish dir and headers.
 - Rollback: Netlify → Deploys → previous deploy 6af5d852b0cc812f9136985b → "Publish deploy".
 - scapemedia.in: Hostinger websites are disabled and the domain's DNS does not resolve. After paying Hostinger / fixing the domain, either upload this folder to public_html, or point the domain to Netlify (Domain management → add scapemedia.in).
+
+
+## Custom domain live (14 Dec 2026)
+- GoDaddy DNS: A @ -> 75.2.60.5, CNAME www -> scapemedia.netlify.app
+- Netlify primary domain scapemedia.in (www redirects to it), Let's Encrypt SSL active
+- Canonical/sitemap/schema URLs switched to https://scapemedia.in (non-www)
