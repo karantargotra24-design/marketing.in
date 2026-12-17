@@ -1027,3 +1027,7 @@ section[id],footer[id]{scroll-margin-top:calc(var(--hdr) + 8px)}
 html:has(#heroPhones):not(.past-hero) .hdr{background:rgba(255,255,255,.96);-webkit-backdrop-filter:none;backdrop-filter:none}
 html:has(#heroPhones):not(.past-hero) .nav{-webkit-backdrop-filter:none;backdrop-filter:none}
 html:has(#heroPhones):not(.past-hero) .hdr::before,html:has(#heroPhones):not(.past-hero) .hdr::after,html:has(#heroPhones):not(.past-hero) .nav::before{animation:none;display:none}
+/* main tagline: bigger, the hero's headline */
+.hw h1{font-size:clamp(46px,min(7.2vw,11.4vh),112px);line-height:.98}
+@media (min-width:761px){.hw{padding-top:clamp(20px,4vh,56px)}.hw .hero-in{padding-top:clamp(12px,3vh,40px)}}
+@media (max-width:760px){.hw h1{font-size:clamp(42px,12.4vw,56px)}}
