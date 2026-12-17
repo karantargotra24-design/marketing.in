@@ -28,20 +28,49 @@
   $('#yr').textContent = new Date().getFullYear();
 
   /* opening: header logo builds itself while the page is already usable (no blocking intro) */
-  /* opening curtain (first visit per session; decided in <head> before paint). Any tap, key or scroll skips it */
-  const OP = document.documentElement.classList.contains('op'), OPD = OP ? 1150 : 0;
-  if (OP) {
-    const op = $('#op'), evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+  /* opening: 3 styles chosen by html.st-N (decided in <head> before paint, first visit per session). Any tap, key or scroll skips it */
+  const DOC = document.documentElement;
+  const stNow = () => (DOC.className.match(/\bst-([123])\b/) || [0, '3'])[1];
+  const OPDS = { 1: 1200, 2: 1600, 3: 1150 };
+  const OP = DOC.classList.contains('op'), OPD = OP ? OPDS[stNow()] : 0;
+  const opTpl = $('#op') ? $('#op').cloneNode(true) : null;
+  const heroRestart = () => $$('.hero h1.split .ln>span, .hero-k, .hero-p, .hero .acts, .hero-stats>div').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+  function opRun(op) {
+    const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    const tEnd = (parseFloat(getComputedStyle(DOC).getPropertyValue('--opt')) || 3) * 1000 + 700;
     const end = () => { if (op.isConnected) op.remove(); evs.forEach(e => removeEventListener(e, skip, true)); };
-    const skip = () => {
-      evs.forEach(e => removeEventListener(e, skip, true)); op.classList.add('skip');
-      /* restart the hero entrance now instead of waiting for the curtain timing */
-      document.documentElement.classList.remove('op');
-      $$('.hero h1.split .ln>span, .hero-k, .hero-p, .hero .acts, .hero-stats>div').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+    const skip = e => {
+      if (e && e.target && e.target.closest && e.target.closest('.stsw')) return;
+      evs.forEach(ev => removeEventListener(ev, skip, true)); op.classList.add('skip');
+      DOC.classList.remove('op'); heroRestart(); /* hero entrance starts now instead of waiting for the opening */
     };
-    op.addEventListener('animationend', e => { if (e.animationName === 'opOut' || e.animationName === 'opSkip') end(); });
+    op.addEventListener('animationend', e => { if (e.target === op) end(); });
     evs.forEach(e => addEventListener(e, skip, { capture: true, passive: true }));
-    setTimeout(end, 2600);
+    setTimeout(end, tEnd);
+  }
+  if (OP && $('#op')) opRun($('#op'));
+  /* style switcher: preview builds only (never on scapemedia.in) so the owner can compare intro + hero styles */
+  if (!/(^|\.)scapemedia\.in$/.test(location.hostname) && opTpl) {
+    const names = { 1: 'Reel Dive', 2: 'ROAS Slam', 3: 'Logo Curtain' };
+    const sw = document.createElement('div'); sw.className = 'stsw'; sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'Preview: intro and hero style');
+    sw.innerHTML = '<span>Style</span>' + [1, 2, 3].map(n => `<button type="button" data-st="${n}" aria-pressed="${stNow() == n}">${n}<em> · ${names[n]}</em></button>`).join('');
+    document.body.appendChild(sw);
+    sw.addEventListener('click', e => {
+      const btn = e.target.closest('button'); if (!btn) return; const n = btn.dataset.st;
+      try { sessionStorage.setItem('smStyle', n); } catch (er) {}
+      const old = $('#op'); if (old) old.remove();
+      DOC.classList.remove('st-1', 'st-2', 'st-3', 'op'); DOC.classList.add('st-' + n);
+      sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === btn));
+      scrollTo(0, 0);
+      if (!RM) {
+        const op = opTpl.cloneNode(true); document.body.prepend(op); DOC.classList.add('op');
+        if (window.smOpDraw) window.smOpDraw(op);
+        heroRestart();
+        const hp = $('#heroPhones'); hp.classList.remove('go'); setTimeout(() => hp.classList.add('go'), 60 + OPDS[n]);
+        opRun(op);
+      }
+      if (window.ScrollTrigger) setTimeout(() => window.ScrollTrigger.refresh(), 150);
+    });
   }
   const hl = $('.hl'); if (hl && !RM) setTimeout(() => requestAnimationFrame(() => hl.classList.add('go')), OPD); else if (hl) hl.classList.add('done');
   /* scroll progress */
