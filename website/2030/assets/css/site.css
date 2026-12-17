@@ -978,19 +978,15 @@ section[id],footer[id]{scroll-margin-top:calc(var(--hdr) + 8px)}
 .hp-0 figcaption,.hp-4 figcaption{opacity:0}
 @media (prefers-reduced-motion:reduce){.hp::before,.hp::after{display:none}}
 
-/* ===== hero (wall): edge-to-edge wall of real client reels on a red band, centred headline with a red
-   underline under ROAS, one row of proof. The reel in play is lit and shows its progress line ===== */
-.hw{--band:clamp(26px,6vh,72px);min-height:calc(100vh - var(--hdr));min-height:calc(100svh - var(--hdr));display:flex;flex-direction:column;justify-content:center;padding:calc(var(--band) + 6px) 0;background:linear-gradient(180deg,#5c0303,#8f0808 50%,#5c0303)}
-.hw .hero-phones{position:absolute;z-index:0;left:0;right:0;top:var(--band);bottom:var(--band);height:auto;margin:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px 0;background:#0a0a0a;perspective:none;overflow:hidden}
-.hw .hp video{animation:none}
-.hw .hero-phones.go .hp video{animation:hwIn 1.6s cubic-bezier(.16,1,.3,1) both}
-@keyframes hwIn{from{scale:1.12}to{scale:1}}
-.hw .hero-phones::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(50% 48% at 50% 46%,rgba(8,8,8,.7),rgba(8,8,8,.2) 85%),linear-gradient(180deg,rgba(8,8,8,.25),rgba(8,8,8,0) 30%,rgba(8,8,8,0) 60%,rgba(8,8,8,.55))}
-.hw .hp{position:relative;top:auto;left:auto;width:auto!important;height:100%;aspect-ratio:auto;margin:0;border:0;border-radius:0;box-shadow:none;transform:none!important;opacity:1;translate:0 0;filter:brightness(.42) saturate(.8);transition:filter 1.2s ease;animation:none!important}
-.hw .hp-2{filter:brightness(.68) saturate(1)}
-.hw .hp::before,.hw .hp::after{top:auto;bottom:10px}
-.hw .hp figcaption{display:none}
-.hw-tag{position:absolute;z-index:2;top:calc(var(--band) + 18px);right:clamp(16px,3vw,40px);display:flex;align-items:center;gap:8px;padding:6px 11px;border-radius:999px;background:rgba(10,10,10,.6);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.85);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;animation:hFade .6s .3s both}
+/* ===== hero: full-bleed landscape showreel cut from real client reels (portrait cut on phones), centred
+   headline with a red underline under ROAS, one row of proof ===== */
+.hw{min-height:calc(100vh - var(--hdr));min-height:calc(100svh - var(--hdr));display:flex;flex-direction:column;justify-content:center;padding:clamp(40px,8vh,96px) 0 clamp(8px,2vh,24px);background:#0a0a0a}
+.hw .hero-phones{position:absolute;inset:0;z-index:0;display:block;height:auto;margin:0;perspective:none;overflow:hidden;background:#0a0a0a}
+.hw .hero-phones video{width:100%;height:100%;object-fit:cover;filter:brightness(.6) saturate(.9);animation:none}
+.hw .hero-phones.go video{animation:hwIn 1.8s cubic-bezier(.16,1,.3,1) both}
+@keyframes hwIn{from{scale:1.08}to{scale:1}}
+.hw .hero-phones::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 55% at 50% 45%,rgba(8,8,8,.62),rgba(8,8,8,.25) 85%),linear-gradient(180deg,rgba(8,8,8,.35),rgba(8,8,8,0) 25%,rgba(8,8,8,0) 60%,rgba(8,8,8,.75) 92%,#0a0a0a)}
+.hw-tag{position:absolute;z-index:2;top:clamp(14px,3vh,26px);right:clamp(16px,3vw,40px);display:flex;align-items:center;gap:8px;padding:6px 11px;border-radius:999px;background:rgba(10,10,10,.6);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.85);font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;animation:hFade .6s .3s both}
 .hw-tag i{width:0;height:0;border-left:7px solid var(--red);border-top:4.5px solid transparent;border-bottom:4.5px solid transparent}
 /* headline block */
 .hw .hero-in{position:static;display:block;width:100%;padding-top:clamp(28px,5vh,56px);padding-bottom:clamp(18px,3vh,32px);text-align:center}
@@ -1011,18 +1007,16 @@ section[id],footer[id]{scroll-margin-top:calc(var(--hdr) + 8px)}
 .hw .hero-stats span{margin-top:10px;font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.75)}
 .hw .hero-stats span::after{content:'';display:block;width:34px;height:2px;margin:12px auto 0;background:var(--red)}
 @media (max-width:760px){
-  .hw{--band:18px}
-  .hw .hero-phones{grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 0}
-  .hw .hp:nth-of-type(1),.hw .hp:nth-of-type(5){display:none}
   .hw .hero-in{padding-top:56px}
-  .hw .hero-phones::after{background:linear-gradient(180deg,rgba(8,8,8,.55),rgba(8,8,8,.72) 40%,rgba(8,8,8,.72) 75%,rgba(8,8,8,.6))}
+  .hw .hero-phones video{filter:brightness(.55) saturate(.9)}
+  .hw .hero-phones::after{background:linear-gradient(180deg,rgba(8,8,8,.45),rgba(8,8,8,.62) 30%,rgba(8,8,8,.8) 60%,rgba(8,8,8,.88) 85%,#0a0a0a)}
   .hw .hero-stats>div{padding:0 4px}
   .hw .hero-stats b,.hw .hero-stats div:first-child b{font-size:clamp(30px,9vw,44px)}
   .hw .hero-stats span{font-size:9.5px;letter-spacing:.1em;line-height:1.35}
   .hw .hero-stats span::after{width:24px;margin-top:8px}
-  .hw-tag{top:calc(var(--band) + 12px);font-size:9.5px;padding:5px 9px}
+  .hw-tag{top:12px;font-size:9.5px;padding:5px 9px}
 }
-@media (prefers-reduced-motion:reduce){.hw .hero-phones.go .hp video{animation:none}.hw h1 em::after{animation:none;transform:none}}
+@media (prefers-reduced-motion:reduce){.hw .hero-phones.go video{animation:none}.hw h1 em::after{animation:none;transform:none}}
 /* preview builds only (never on scapemedia.in): replay the opening */
 .stsw{position:fixed;z-index:9000;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;background:rgba(10,10,10,.88);color:#fff;font-size:12px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .stsw:hover{background:var(--red)}
