@@ -27,14 +27,12 @@
   });
   $('#yr').textContent = new Date().getFullYear();
 
-  /* opening: header logo builds itself while the page is already usable (no blocking intro) */
-  /* opening: 3 styles chosen by html.st-N (decided in <head> before paint, first visit per session). Any tap, key or scroll skips it */
+  /* opening (ROAS Slam): decided in <head> before paint, first visit per session. Any tap, key or scroll skips it */
   const DOC = document.documentElement;
-  const stNow = () => (DOC.className.match(/\bst-([123])\b/) || [0, '3'])[1];
-  const OPDS = { 1: 1200, 2: 1600, 3: 1150 };
-  const OP = DOC.classList.contains('op'), OPD = OP ? OPDS[stNow()] : 0;
+  const OPMS = 1600; /* hero wall + header logo start as the red wipe clears */
+  const OP = DOC.classList.contains('op'), OPD = OP ? OPMS : 0;
   const opTpl = $('#op') ? $('#op').cloneNode(true) : null;
-  const heroRestart = () => $$('.hero h1.split .ln>span, .hero-k, .hero-p, .hero .acts, .hero-stats>div').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+  const heroRestart = () => $$('.hero h1.split .ln>span, .hero-k, .hero-p, .hero .acts, .hero-stats>div, .hw-tag').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
   function opRun(op) {
     const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
     const tEnd = (parseFloat(getComputedStyle(DOC).getPropertyValue('--opt')) || 3) * 1000 + 700;
@@ -49,27 +47,18 @@
     setTimeout(end, tEnd);
   }
   if (OP && $('#op')) opRun($('#op'));
-  /* style switcher: preview builds only (never on scapemedia.in) so the owner can compare intro + hero styles */
-  if (!/(^|\.)scapemedia\.in$/.test(location.hostname) && opTpl) {
-    const names = { 1: 'Reel Dive', 2: 'ROAS Slam', 3: 'Logo Curtain' };
-    const sw = document.createElement('div'); sw.className = 'stsw'; sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', 'Preview: intro and hero style');
-    sw.innerHTML = '<span>Style</span>' + [1, 2, 3].map(n => `<button type="button" data-st="${n}" aria-pressed="${stNow() == n}">${n}<em> · ${names[n]}</em></button>`).join('');
-    document.body.appendChild(sw);
-    sw.addEventListener('click', e => {
-      const btn = e.target.closest('button'); if (!btn) return; const n = btn.dataset.st;
-      try { sessionStorage.setItem('smStyle', n); } catch (er) {}
+  /* preview builds only (never on scapemedia.in): replay the opening, since it normally shows once per session */
+  if (!/(^|\.)scapemedia\.in$/.test(location.hostname) && opTpl && !RM) {
+    const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'stsw'; rb.textContent = '▶ Replay intro';
+    document.body.appendChild(rb);
+    rb.addEventListener('click', () => {
       const old = $('#op'); if (old) old.remove();
-      DOC.classList.remove('st-1', 'st-2', 'st-3', 'op'); DOC.classList.add('st-' + n);
-      sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === btn));
       scrollTo(0, 0);
-      if (!RM) {
-        const op = opTpl.cloneNode(true); document.body.prepend(op); DOC.classList.add('op');
-        if (window.smOpDraw) window.smOpDraw(op);
-        heroRestart();
-        const hp = $('#heroPhones'); hp.classList.remove('go'); setTimeout(() => hp.classList.add('go'), 60 + OPDS[n]);
-        opRun(op);
-      }
-      if (window.ScrollTrigger) setTimeout(() => window.ScrollTrigger.refresh(), 150);
+      const op = opTpl.cloneNode(true); document.body.prepend(op); DOC.classList.add('op');
+      if (window.smOpDraw) window.smOpDraw(op);
+      heroRestart();
+      const hp = $('#heroPhones'); hp.classList.remove('go'); void hp.offsetWidth; setTimeout(() => hp.classList.add('go'), 60 + OPMS);
+      opRun(op);
     });
   }
   const hl = $('.hl'); if (hl && !RM) setTimeout(() => requestAnimationFrame(() => hl.classList.add('go')), OPD); else if (hl) hl.classList.add('done');
@@ -256,11 +245,13 @@
 
   /* counters */
   const fmt = (v, el) => (el.dataset.pre || '') + (+el.dataset.dec ? v.toFixed(+el.dataset.dec) : Math.round(v).toLocaleString('en-IN')) + (el.dataset.suf || '');
+  /* hero stats keep the suffix in its own red span */
+  const put = (el, v) => { if (el.closest('.hw')) { el.textContent = fmt(v, el).slice(0, -(el.dataset.suf || '').length || undefined); const i = document.createElement('i'); i.textContent = el.dataset.suf || ''; el.appendChild(i); } else el.textContent = fmt(v, el); };
   const cObs = new IntersectionObserver(ens => ens.forEach(en => {
     if (!en.isIntersecting) return; const el = en.target; cObs.unobserve(el);
-    const to = parseFloat(el.dataset.count); if (RM) { el.textContent = fmt(to, el); return; }
+    const to = parseFloat(el.dataset.count); if (RM) { put(el, to); return; }
     const t0 = performance.now(), D = 1400;
-    const step = t => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e, el); if (k < 1) requestAnimationFrame(step); };
+    const step = t => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); put(el, to * e); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }), { threshold: .6 });
   $$('[data-count]').forEach(el => cObs.observe(el));
