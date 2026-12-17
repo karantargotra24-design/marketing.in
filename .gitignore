@@ -12,3 +12,4 @@ next-env.d.ts
 
 # Personal CV (kept local, not pushed)
 cv/
+.handoff/.injected
