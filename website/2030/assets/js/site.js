@@ -134,7 +134,7 @@
   const hVids = $$('.hero-phones video');
   addEventListener('load', () => { if (RM || SAVE) return; setTimeout(() => hVids.forEach(v => { v.addEventListener('canplay', () => tryPlay(v), { once: true }); loadVid(v); tryPlay(v); }), 250); });
   let heroVis = true, hpRun = false;
-  new IntersectionObserver(([en]) => { heroVis = en.isIntersecting; hVids.forEach(v => (en.isIntersecting && v.dataset.loaded) ? tryPlay(v) : v.pause()); if (heroVis) hpStart(); }).observe($('#heroPhones'));
+  new IntersectionObserver(([en]) => { heroVis = en.isIntersecting; DOC.classList.toggle('past-hero', !heroVis); hVids.forEach(v => (en.isIntersecting && v.dataset.loaded) ? tryPlay(v) : v.pause()); if (heroVis) hpStart(); }).observe($('#heroPhones'));
   /* hero phones: every reel takes a turn in the front slot. The front reel holds for HOLD seconds of
      real playback (counted from the video clock, so buffering or a paused tab never eats its turn) */
   const hpFigs = $$('#heroPhones .hp'), HOLD = 4.6; let hpK = 0, hpAcc = 0, hpT = -1, hpLast = 0;
