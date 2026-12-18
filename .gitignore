@@ -8,3 +8,8 @@ coverage
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+.netlify/
+
+# Personal CV (kept local, not pushed)
+cv/
+.handoff/.injected
