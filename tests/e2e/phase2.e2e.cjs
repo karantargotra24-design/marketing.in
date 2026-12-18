@@ -69,7 +69,10 @@ async function firstLogin(page, email, temp, portal = "admin") {
       const r = await post("/api/webhooks/whatsapp", body, { "x-hub-signature-256": `sha256=${hmac(env.META_APP_SECRET, body)}` });
       expect(r.status === 200, `status ${r.status}`);
       const dup = await post("/api/webhooks/whatsapp", body, { "x-hub-signature-256": `sha256=${hmac(env.META_APP_SECRET, body)}` });
-      expect((await dup.json()).inbound === 0, "duplicate delivery must be ignored");
+      const dj = await dup.json();
+      expect(dup.status === 200 && (dj.duplicate === true || dj.inbound === 0), `duplicate delivery must be ignored: ${JSON.stringify(dj)}`);
+      const [{ n }] = await sql`select count(*)::int as n from agency.messages where provider_message_id = ${`wamid.test.${RUN}.1`}`;
+      expect(n === 1, `expected exactly one stored message for the delivery, got ${n}`);
       const [l] = await sql`select whatsapp_opt_in, last_inbound_whatsapp_at from agency.leads where id = ${lead.id}`;
       expect(l.whatsapp_opt_in && l.last_inbound_whatsapp_at, "lead not updated");
       await page.goto(`${BASE}/leads/${lead.id}`);

@@ -4,7 +4,7 @@ import { aiConfigured } from "@/integrations/ai";
 import { formatDateTime } from "@/lib/format";
 import { nowMs } from "@/lib/clock";
 import { Badge, Card, CardHeader, Stat } from "@/ui/kit";
-import { KEEP, listBackups } from "@/services/backupStore";
+import { KEEP, backupLocation, listBackups } from "@/services/backupStore";
 import { BackupNowButton } from "./SettingsForms";
 
 /** Owner-only operations view: database, scheduler, errors, AI usage, messaging and sync health. */
@@ -55,7 +55,7 @@ export async function SystemPanel({ u }: { u: SessionUser }) {
             {d.syncs.map((s, i) => <li key={i} className="px-5 py-2"><Badge tone={s.status === "success" ? "good" : s.status === "failed" ? "bad" : "warn"}>{s.provider} · {s.status}</Badge> <span className="text-faint">{formatDateTime(s.started_at)} · {s.rows} rows</span>{s.error && <p className="text-muted">{s.error}</p>}</li>)}</ul></Card>
       </div>
       <Card>
-        <CardHeader title="Backup" description={`Automatic daily copy on the hosting server · last ${KEEP} kept`} />
+        <CardHeader title="Backup" description={`Automatic daily copy in ${backupLocation()} · last ${KEEP} kept`} />
         <div className="flex flex-col gap-2 px-5 py-4 text-[13px]">
           <ul className="divide-y divide-line rounded-lg border border-line">{stored.length === 0 && <li className="px-3 py-2 text-muted">No stored backups yet. The first one runs automatically within a day, or use Back up now.</li>}
             {stored.map((b) => <li key={b.name} className="flex items-center justify-between gap-2 px-3 py-1.5"><span>{formatDateTime(b.created_at)} <span className="text-faint">· {Math.max(1, Math.round(b.bytes / 1024))} KB</span></span>

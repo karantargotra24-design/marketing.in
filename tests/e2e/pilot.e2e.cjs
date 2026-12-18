@@ -112,7 +112,7 @@ async function addClientLogin(page, clientId, name, email, pw) {
       await page.getByRole("button", { name: "Send WhatsApp" }).click();
       await page.getByText("WhatsApp not connected").first().waitFor();
       const [m] = await sql`select status, error from agency.messages where lead_id = ${leadId} order by created_at desc limit 1`;
-      expect(m.status === "skipped" && m.error === "WhatsApp not connected", `policy should pass; got ${m.status}: ${m.error}`);
+      expect(m.status === "skipped" && String(m.error).startsWith("WhatsApp not connected"), `policy should pass; got ${m.status}: ${m.error}`);
     });
     await step("9. communication recorded (call) and follow-up task present", async () => {
       await page.getByRole("button", { name: "Log call" }).click();

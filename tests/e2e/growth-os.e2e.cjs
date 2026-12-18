@@ -245,7 +245,7 @@ const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
 
     await step("AI Center saves conversation and states missing credentials", async () => {
       await page.goto(`${BASE}/ai`);
-      await page.getByText("Requires API credentials.").waitFor();
+      await page.getByText("Requires an AI connection.").waitFor();
       await page.fill("textarea[name=message]", "Plan a ₹60,000/month lead-gen budget for this dealership");
       await page.selectOption("select[name=clientId]", clientId);
       await page.getByRole("button", { name: "Start" }).click();

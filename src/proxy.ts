@@ -25,7 +25,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   if (path.startsWith("/api/")) return NextResponse.next();
-  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const nonce = btoa(crypto.randomUUID()); // web-standard (runs on Node and on edge runtimes)
   // Public lead forms (/f/…) may be embedded on clients' HTTPS websites; they carry no signed-in state. Everything else: never framed.
   const policy = csp(nonce, path.startsWith("/f/"));
   const headers = new Headers(request.headers);

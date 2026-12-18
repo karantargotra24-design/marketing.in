@@ -1,126 +1,126 @@
 {
-  "at": "2026-11-30T08:55:54.927Z",
+  "at": "2026-12-18T18:06:58.030Z",
   "base": "http://127.0.0.1:3000",
   "results": [
     {
       "name": "rejects wrong password",
       "ok": true,
-      "ms": 434
+      "ms": 551
     },
     {
       "name": "signed-out users are sent to login",
       "ok": true,
-      "ms": 27
+      "ms": 21
     },
     {
       "name": "owner logs in",
       "ok": true,
-      "ms": 367
+      "ms": 390
     },
     {
       "name": "create dealership client (auto pipeline)",
       "ok": true,
-      "ms": 419
+      "ms": 505
     },
     {
       "name": "add custom field and read webhook URL",
       "ok": true,
-      "ms": 1342
+      "ms": 1538
     },
     {
       "name": "owner adds a team member",
       "ok": true,
-      "ms": 422
+      "ms": 463
     },
     {
       "name": "enable speed-to-lead and test-drive automations from templates",
       "ok": true,
-      "ms": 1850
+      "ms": 1902
     },
     {
       "name": "webhook validates input and rejects bad tokens",
       "ok": true,
-      "ms": 33
+      "ms": 43
     },
     {
       "name": "webhook lead is created, scored, assigned and gets a task",
       "ok": true,
-      "ms": 457
+      "ms": 203
     },
     {
       "name": "stage change fires stage automation (WhatsApp skipped, logged)",
       "ok": true,
-      "ms": 941
+      "ms": 1062
     },
     {
       "name": "log a call and a WhatsApp conversation",
       "ok": true,
-      "ms": 1598
+      "ms": 1655
     },
     {
       "name": "add lead manually",
       "ok": true,
-      "ms": 444
+      "ms": 425
     },
     {
       "name": "import leads from CSV (invalid rows reported)",
       "ok": true,
-      "ms": 465
+      "ms": 456
     },
     {
       "name": "pipeline board and lead table render",
       "ok": true,
-      "ms": 1669
+      "ms": 1699
     },
     {
       "name": "import Meta Ads CSV and get recommendations",
       "ok": true,
-      "ms": 1642
+      "ms": 1777
     },
     {
       "name": "plan a post and send it for client approval",
       "ok": true,
-      "ms": 1717
+      "ms": 1644
     },
     {
       "name": "AI Center saves conversation and states missing credentials",
       "ok": true,
-      "ms": 1136
+      "ms": 1147
     },
     {
       "name": "integrations show honest status",
       "ok": true,
-      "ms": 1003
+      "ms": 1159
     },
     {
       "name": "voice agent can be designed",
       "ok": true,
-      "ms": 1246
+      "ms": 1347
     },
     {
       "name": "dashboard and report render with data",
       "ok": true,
-      "ms": 3161
+      "ms": 3190
     },
     {
       "name": "owner creates a client portal login",
       "ok": true,
-      "ms": 424
+      "ms": 551
     },
     {
       "name": "client portal: own report only, approves content, no staff access",
       "ok": true,
-      "ms": 1879
+      "ms": 2256
     },
     {
       "name": "member login works and sees assigned work",
       "ok": true,
-      "ms": 647
+      "ms": 670
     },
     {
       "name": "mobile layout",
       "ok": true,
-      "ms": 1178
+      "ms": 1238
     },
     {
       "name": "no uncaught browser errors",
