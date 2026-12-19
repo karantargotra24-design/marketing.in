@@ -8,6 +8,7 @@ import { providerOf } from "@/lib/aiModels";
 import { hasEnv } from "@/lib/env";
 import { explainGraphError, modeBlock, toE164 } from "@/lib/whatsappRules";
 import { featureBlock } from "@/services/entitlements";
+import { aiQuotaBlock } from "@/services/aiQuota";
 import { GRAPH_BASE, loadWaSettings, postWhatsApp, record, whatsappConfigured, whatsappPolicy, type SendResult } from "@/services/messaging";
 
 /**
@@ -170,6 +171,8 @@ export async function suggestReply(agencyId: string, leadId: string, userId: str
   if (!ctx.agent?.enabled) return { ok: false, error: "The Customer Support Agent is turned off in AI Center → Agents" };
   if (!modelConfigured(ctx.agent.model)) return { ok: false, error: `AI not connected. ${AI_SETUP_HINT}` };
   if (await isProviderDisabled(agencyId, providerOf(ctx.agent.model))) return { ok: false, error: DISABLED_DETAIL[providerOf(ctx.agent.model)] };
+  const quota = await aiQuotaBlock(agencyId);
+  if (quota) return { ok: false, error: quota };
   const lastIn = [...ctx.msgs].reverse().find((m) => m.direction === "inbound");
   if (!lastIn) return { ok: false, error: "No customer message to reply to yet" };
   const transcript = ctx.msgs.map((m) => `${m.direction === "inbound" ? "Customer" : "Us"}: ${m.body ?? (m.template ? `[template ${m.template}]` : "")}`).join("\n");

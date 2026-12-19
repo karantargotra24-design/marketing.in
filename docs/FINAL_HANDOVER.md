@@ -12,96 +12,85 @@ _Last updated: 19 Dec 2026_
 | Health check | https://scapemedia-os.netlify.app/api/health |
 | Intended domain | https://os.scapemedia.in. The DNS CNAME is not set yet. |
 
-- Hosting is Netlify, on the Free plan.
-- The database is Supabase Postgres, in the Mumbai region.
+- Hosting is Netlify (Free plan).
+- The database is Supabase Postgres (Mumbai).
 - Email goes out through Hostinger SMTP.
 
-## Verified live (production)
+## Current state (19 Dec)
 
-- `/api/health` returns 200. The database is up with about 210 ms latency, all 11 migrations are applied, and the scheduler is not stale.
-- Routing works:
-  - `/` redirects to `/login`.
-  - `/dashboard` sends you to the admin login when you are signed out.
-  - Both login pages return 200.
-- These security headers are present: HSTS (preload), CSP with a nonce, X-Frame-Options DENY, nosniff, Referrer-Policy and Permissions-Policy.
-- Scheduled backups run. The first Netlify Blobs backup was written at 02:00 UTC on 19 Dec (about 20 KB, job status SUCCESS).
-- The only browser console error comes from Netlify's own HUD script, which our CSP blocks. It does no harm.
+**Live site:** healthy on the previous deploy. Both logins return 200 and the database is up. These headers are set: HSTS, CSP (nonce), X-Frame-Options DENY, nosniff, Referrer-Policy and Permissions-Policy.
 
-## Tests
+**Database:**
+- The WhatsApp migration has been applied. There are now 12 migrations, 96 RLS policies, and every app table has RLS.
+- Before applying it, I made an in-database snapshot (`backup_pre_whatsapp_20261219`): 36 tables, 2,878 rows, with checksums verified.
+- After the migration, all existing tables still checksum-identical to the snapshot.
+- Rollback script: `supabase/rollback/20261208000001_whatsapp_inbox.down.sql`. It was tested locally: down, then up again.
 
-The tests ran on a production-identical build against a local database with test data:
+**Ready-to-deploy build:**
+- This is the `ccr-f9efde9b-s15aac` branch, WhatsApp included.
+- Tests: 170/170 unit, 81/81 end-to-end steps, TypeScript and lint clean.
+- It adds:
+  - an hourly scheduler (was every 15 min)
+  - a block on Netlify AI Gateway credentials
+  - a daily AI cap per agency (`AI_DAILY_LIMIT`, default 200)
+  - a fallback to a lighter free model when Groq rate-limits
 
-| Suite | Steps passed |
+**Deploy blocked:** Netlify skipped it with "account credit usage exceeded". Free-plan credits are a hard limit, and Netlify pauses the team's projects (including www.scapemedia.in) until the next billing cycle.
+
+## Usage and cost
+
+These figures come from Netlify observability and the job log.
+
+| | Live build (now) | Ready build |
+|---|---|---|
+| Cron calls | ~10/hour (Netlify cuts each at 15 s and retries) | 1/hour, scheduler stops waiting at 12 s, no retries |
+| Estimated compute | ~14–20 credits/day | ~2 credits/day |
+| Free allowance | 300 credits/month | 300 credits/month |
+
+The credit figures are estimates: measured durations × 1 GB function memory × 10 credits/GB-hour.
+
+- One production deploy costs 15 credits.
+- AI Gateway billed invocations: 0. The live build still sends a no-token Claude model lookup to the gateway on each cron run. The ready build removes it.
+
+**Hosting options:**
+- **Netlify Free:** wait for the credit reset, then deploy once. Your team was created on 28 Aug, so the reset is probably the 28th, but check it in Netlify.
+- **Netlify Personal:** $9/month for 1,000 credits, with optional auto-recharge. Deploy is possible immediately.
+- **Vercel Hobby:** free, but for non-commercial use only. Not suitable for an agency tool.
+- **Cloudflare Workers (free):** would mean re-platforming the app. Not worth it now.
+
+## Integrations
+
+| Integration | Status |
 |---|---|
-| Core e2e | 25 / 25 |
-| Phase 2 e2e | 16 / 16 |
-| Pilot e2e | 13 / 13 |
-| Auth e2e | 27 / 27 |
-| Unit tests | 162 / 162 (main), 152 / 152 (production branch) |
-| TypeScript | clean |
+| Supabase | Connected and verified |
+| SMTP email | Connected (health "email: ok") |
+| GitHub | Repo connected. Visibility is still **public**: settings changes are blocked from here, so switch it yourself. |
+| WhatsApp | Database is ready. Needs the Meta app credentials in Netlify env. Starts in test mode; automated messages stay off until you approve. |
+| AI agents (Groq) | Need `FREE_AI_API_KEY`. Claude stays switched off. |
+| Meta Ads, Meta Lead Ads, Google Ads, GA4, Razorpay (test), ElevenLabs | Built and tested. Each needs its own credentials in Netlify env. |
 
-## Module status
+## Security
 
-**Working** (covered by e2e tests):
-- Dashboard
-- Clients
-- Leads: table, board, detail and scoring
-- Tasks
-- Calendar and appointments
-- Lead forms and their hosted pages
-- Inbound lead webhook
-- CSV import and export
-- Automations: builder and run log
-- Campaigns (manual entry or CSV)
-- Reports, including the client report PDF
-- Client portal: overview, content approvals and billing view
-- Super Admin: plan builder, per-client plan and access, entitlements
-- Auth: owner setup, forced password change, logout-all, roles
-- Settings and system monitoring
-- Integrations center
-- Content calendar
-- Email via SMTP
-- Backups
-
-**Built, but waiting on credentials:**
-- Meta Ads and Google Ads sync
-- Meta Lead Ads
-- GA4
-- Razorpay (test mode)
-- ElevenLabs voice
-
-**AI agents:** these need a free AI key (FREE_AI_API_KEY, e.g. Groq). The paid Claude provider is switched off.
-
-**WhatsApp:** built and tested on staging. It is not in production, because its database migration has not been approved.
-
-## Cost controls (₹0 policy)
-
-- **Netlify AI Gateway:** Netlify injects AI credentials automatically.
-  - The app now ignores them unless `ALLOW_NETLIFY_AI_GATEWAY=1` is set.
-  - Until that code is deployed, the Claude provider stays switched off in the database. This is reversible from Integrations.
-- **Scheduler:**
-  - It now runs hourly instead of every 15 minutes, which keeps function compute inside the Free allowance.
-  - Each run stops waiting after 12 s, so Netlify no longer retries it.
-
-## Critical issue
-
-The Netlify Free team's credits are used up:
-- The latest deploy was skipped with "account credit usage exceeded". The live site still runs the previous deploy.
-- If the team's credit use goes over the limit, Netlify can pause every site on the team until the cycle resets. That includes www.scapemedia.in.
-- The fixes are committed and ready. They are not deployed.
+- Full git history scan: no real credentials ever committed.
+- Supabase security advisor: no errors.
+- Role and tenant isolation are covered by the e2e suites (all passing).
 
 ## Your actions
 
-1. **Netlify → Usage & billing:** check the credits and the reset date. Then decide whether to wait for the reset or upgrade. Spending is your call.
-2. **Netlify → Team settings:** turn off AI Features, so the AI Gateway can never bill.
-3. **Check a backup:** log in as Super Admin, go to Settings → System, and download the latest backup to confirm it opens.
-4. **Domain:** in GoDaddy, add a CNAME `os` → `scapemedia-os.netlify.app`. Then add `os.scapemedia.in` under the Netlify site's Domain settings.
-5. **Optional:**
-   - Add a free Groq key as `FREE_AI_API_KEY`.
-   - Approve the WhatsApp production migration.
-   - Make the GitHub repo private.
+1. **Netlify billing:** choose between upgrading to Personal ($9/month) and waiting for the credit reset. I deploy the ready build right after.
+2. **Netlify → Team settings:** turn off AI Features.
+3. **GitHub:** go to the repo's Settings → Danger zone and change visibility to Private. Nothing depends on it being public.
+4. **GoDaddy DNS:** add a CNAME `os` → `scapemedia-os.netlify.app`, then add `os.scapemedia.in` in Netlify → Domain management. Don't touch the other records.
+5. **Netlify env vars**, before the next deploy:
+   - `FREE_AI_API_KEY`: a free key from console.groq.com
+   - WhatsApp credentials (see `docs/WHATSAPP_SETUP.md`)
+   - any other integration keys you want live
+6. **Backup check:** log in → Settings → System → download the latest backup.
 
 ## Rollback
 
-- **App:** in Netlify → Deploys, open an earlier deploy and choose "Publish deploy".
-- **Database:** nothing was migrated or deleted. The only change is the Claude provider toggle, which you can switch back on from Settings → Integrations.
+- **App:** Netlify → Deploys → pick an earlier deploy → "Publish deploy".
+- **Database:**
+  - Run the rollback script above.
+  - Untouched snapshot: schema `backup_pre_whatsapp_20261219`.
+  - The Claude provider toggle is reversible from Integrations.

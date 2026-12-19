@@ -7,6 +7,7 @@ import { AI_SETUP_HINT, aiConfigured, chat, DEFAULT_MODEL, modelConfigured, type
 import { formatINR } from "@/lib/format";
 import { DEFAULT_AGENTS } from "./aiAgents";
 import { DEFAULT_AGENT_MODEL, providerOf } from "@/lib/aiModels";
+import { aiQuotaBlock } from "./aiQuota";
 
 /** Creates the default agents for an agency if it has none (idempotent). One statement: one network round trip. */
 export async function ensureDefaultAgents(tx: Tx, agencyId: string) {
@@ -48,6 +49,11 @@ export async function runAgentChat(tx: Tx, input: { agencyId: string; conversati
     await tx`insert into agency.ai_messages (agency_id, conversation_id, role, content) values (${input.agencyId}, ${input.conversationId}, 'error', ${DISABLED_DETAIL[provider]})`;
     return { ok: false as const, error: DISABLED_DETAIL[provider], retryable: false };
   }
+  const quota = await aiQuotaBlock(input.agencyId);
+  if (quota) {
+    await tx`insert into agency.ai_messages (agency_id, conversation_id, role, content) values (${input.agencyId}, ${input.conversationId}, 'error', ${quota})`;
+    return { ok: false as const, error: quota, retryable: false };
+  }
   const ctx = input.clientId ? await clientContext(tx, input.clientId) : "";
   const system = ctx ? `${input.systemPrompt}\n\n${ctx}` : input.systemPrompt;
   const res = await chat(system, turns, { model: input.model });
@@ -68,6 +74,8 @@ export async function qualifyLeadWithAi(tx: Tx, agencyId: string, leadId: string
     select system_prompt, model, enabled from agency.ai_agents where agency_id = ${agencyId} and key = 'lead_qualifier'`;
   if (!agent?.enabled) return { ok: false, configured: true, error: "Lead Qualification Agent is disabled" };
   if (!modelConfigured(agent.model)) return { ok: false, configured: false, error: `The Lead Qualification Agent uses ${agent.model}, whose provider is not connected. ${AI_SETUP_HINT}` };
+  const quota = await aiQuotaBlock(agencyId);
+  if (quota) return { ok: false, configured: true, error: quota };
   if (await isProviderDisabled(agencyId, providerOf(agent.model), tx)) return { ok: false, configured: true, error: DISABLED_DETAIL[providerOf(agent.model)] };
   const [l] = await tx<{ client_id: string; name: string; source: string; city: string | null; interest: string | null; budget: number | null; score: number; stage: string | null }[]>`
     select l.client_id, l.name, l.source, l.city, l.interest, l.budget, l.score, s.label as stage
