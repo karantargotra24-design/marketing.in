@@ -5,6 +5,7 @@ import { credentialFingerprint, isTestable, PROVIDER_ENV, runProviderTest, type 
 import { isProviderDisabled, SWITCHABLE, type ProviderId } from "./state";
 import { sendWebhook } from "./channels";
 import { outboundSecret } from "./webhookSigning";
+import { withoutAiGateway } from "@/lib/env";
 
 const SAMPLE = () => ({ event: "test", sent_at: new Date().toISOString(), test: true,
   lead: { id: "00000000-0000-0000-0000-000000000000", name: "Test Lead (sample)", phone: "+910000000000", email: "test@example.com", source: "test",
@@ -73,13 +74,14 @@ export async function verifyChangedCredentials(deadline: number) {
   const out: Record<string, string> = {};
   const agencies = await asSystem((tx) => tx<{ id: string }[]>`select id from agency.agencies`);
   let signing: TestResult | null = null;
+  const ownEnv = withoutAiGateway();
   for (const a of agencies) {
     const rows = await asSystem((tx) => tx<{ provider: string; fp: string | null }[]>`
       select provider, config->>'fp' as fp from agency.integrations where agency_id = ${a.id}`);
     const fp = new Map(rows.map((r) => [r.provider, r.fp]));
     for (const id of [...SWITCHABLE, "outbound_webhook"]) {
       if (Date.now() > deadline) return { ...out, stopped: "time budget" };
-      const configured = id === "outbound_webhook" ? Boolean(outboundSecret()) : PROVIDER_ENV[id]?.required.every((n) => process.env[n]?.trim());
+      const configured = id === "outbound_webhook" ? Boolean(outboundSecret()) : PROVIDER_ENV[id]?.required.every((n) => ownEnv[n]?.trim());
       if (!configured || fp.get(id) === credentialFingerprint(id)) continue;
       if (id !== "outbound_webhook" && (await isProviderDisabled(a.id, id as ProviderId))) continue;
       const r = id === "outbound_webhook" ? (signing ??= await testOutboundWebhook(null)) : await runProviderTest(id);

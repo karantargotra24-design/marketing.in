@@ -20,11 +20,12 @@ function Delta({ now, prev }: { now: number; prev: number }) {
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const u = await requireStaff();
   const { error } = await searchParams;
-  const data = await asUser(u.userId, async (tx) => ({
-    o: await overview(tx, null), clients: await clientPerformance(tx), activity: await recentActivity(tx),
-    ops: await opsHealth(tx), tasks: await listTasks(tx, { status: "open", limit: 6 }),
-  }));
-  const { o, clients, activity, ops, tasks } = data;
+  // Independent read-only panels, each in its own RLS transaction on its own pooled connection, all at once:
+  // the page waits for the slowest one instead of the sum (the database is far from the app servers).
+  const [o, clients, activity, ops, tasks] = await Promise.all([
+    asUser(u.userId, (tx) => overview(tx, null)), asUser(u.userId, (tx) => clientPerformance(tx)), asUser(u.userId, (tx) => recentActivity(tx)),
+    asUser(u.userId, (tx) => opsHealth(tx)), asUser(u.userId, (tx) => listTasks(tx, { status: "open", limit: 6 })),
+  ]);
   const cpl = o.m.ad_leads ? o.m.spend / o.m.ad_leads : null;
   const conv = o.k.leads_now ? o.k.won_now / o.k.leads_now : null;
   const hasAny = clients.length > 0;

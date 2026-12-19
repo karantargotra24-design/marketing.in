@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { asSystem } from "@/db/sql";
+import { asSystem, db, OID } from "@/db/sql";
 import { readServerEnv } from "@/lib/env";
 import { DUMMY_HASH, newToken, sha256, verifyPassword } from "@/lib/password";
 
@@ -48,13 +48,11 @@ export async function clientIp() {
 export async function login(email: string, password: string, portal: Portal): Promise<{ ok: true; role: Role; mustChangePassword: boolean } | { ok: false; error: string }> {
   const env = readServerEnv();
   if (!env.ok) return { ok: false, error: `Server not configured: ${env.missing.join(", ")}` };
-  const row = await asSystem(async (tx) => {
-    const [r] = await tx<{ user_id: string; password_hash: string; active: boolean; role: Role; must_change_password: boolean }[]>`
-      select c.user_id, c.password_hash, p.active, p.role, p.must_change_password
-        from auth.users u join agency.credentials c on c.user_id = u.id join agency.profiles p on p.id = u.id
-       where lower(u.email) = ${email.toLowerCase()} limit 1`;
-    return r;
-  });
+  // A single SELECT needs no transaction: one statement, fewer network round trips.
+  const [row] = await db()<{ user_id: string; password_hash: string; active: boolean; role: Role; must_change_password: boolean }[]>`
+    select c.user_id, c.password_hash, p.active, p.role, p.must_change_password
+      from auth.users u join agency.credentials c on c.user_id = u.id join agency.profiles p on p.id = u.id
+     where lower(u.email) = ${db().typed(email.toLowerCase(), OID.text)} limit 1`;
   const valid = verifyPassword(password, row?.password_hash ?? DUMMY_HASH);
   if (!row || !valid || !row.active || portalForRole(row.role) !== portal) return { ok: false, error: "Wrong email or password" };
 
@@ -70,12 +68,13 @@ export async function startSession(userId: string, portal: Portal) {
   const previous = jar.get(SESSION_COOKIE)?.value;
   const token = newToken();
   const ua = (await headers()).get("user-agent")?.slice(0, 300) ?? null;
-  await asSystem(async (tx) => {
-    if (previous) await tx`delete from agency.sessions where token_hash = ${sha256(previous)}`;
-    await tx`delete from agency.sessions where user_id = ${userId} and expires_at < now()`;
-    await tx`insert into agency.sessions (token_hash, user_id, expires_at, user_agent, portal)
-             values (${sha256(token)}, ${userId}, now() + ${SESSION_DAYS + " days"}::interval, ${ua}, ${portal})`;
-  });
+  // One atomic statement (instead of a transaction of three): drop the session the browser had, the user's expired
+  // sessions, and insert the new one.
+  await db()`
+    with dropped_previous as (delete from agency.sessions where token_hash = ${previous ? sha256(previous) : null}::text), -- null matches nothing
+         dropped_expired as (delete from agency.sessions where user_id = ${userId}::uuid and expires_at < now())
+    insert into agency.sessions (token_hash, user_id, expires_at, user_agent, portal)
+    values (${sha256(token)}, ${userId}::uuid, now() + ${SESSION_DAYS + " days"}::interval, ${ua}, ${portal})`;
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true, sameSite: "lax", secure: env.env.secureCookies, path: "/", maxAge: SESSION_DAYS * 86400,
   });
@@ -99,24 +98,24 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (!readServerEnv().ok) return null;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  return asSystem(async (tx) => {
-    const [r] = await tx<{ id: string; agency_id: string; agency_name: string; role: Role; full_name: string; email: string; active: boolean; must_change_password: boolean; portal: Portal | null }[]>`
-      select p.id, p.agency_id, coalesce(a.brand_name, a.name) as agency_name, p.role, p.full_name, coalesce(p.email, u.email) as email, p.active, p.must_change_password, s.portal
-        from agency.sessions s
-        join agency.profiles p on p.id = s.user_id
-        join agency.agencies a on a.id = p.agency_id
-        join auth.users u on u.id = p.id
-       where s.token_hash = ${sha256(token)} and s.expires_at > now()`;
-    if (!r || !r.active) return null;
-    if (r.portal !== portalForRole(r.role)) return null; // admin and client sessions are separate: a session is valid only for its own portal
-    const clients = await tx<{ client_id: string; client_role: ClientRole }[]>`select client_id, client_role from agency.client_users where user_id = ${r.id}`;
-    return {
-      userId: r.id, agencyId: r.agency_id, agencyName: r.agency_name, role: r.role,
-      fullName: r.full_name, email: r.email, clientIds: clients.map((c) => c.client_id),
-      clientRole: r.role === "client" ? (clients.some((c) => c.client_role === "admin") ? "admin" : "member") : null,
-      mustChangePassword: r.must_change_password,
-    };
-  });
+  // One statement outside a transaction (a single SELECT is atomic) with a typed parameter: one network round trip.
+  const [r] = await db()<{ id: string; agency_id: string; agency_name: string; role: Role; full_name: string; email: string; active: boolean; must_change_password: boolean; portal: Portal | null; clients: { client_id: string; client_role: ClientRole }[] }[]>`
+    select p.id, p.agency_id, coalesce(a.brand_name, a.name) as agency_name, p.role, p.full_name, coalesce(p.email, u.email) as email, p.active, p.must_change_password, s.portal,
+           coalesce((select json_agg(json_build_object('client_id', cu.client_id, 'client_role', cu.client_role)) from agency.client_users cu where cu.user_id = p.id), '[]'::json) as clients
+      from agency.sessions s
+      join agency.profiles p on p.id = s.user_id
+      join agency.agencies a on a.id = p.agency_id
+      join auth.users u on u.id = p.id
+     where s.token_hash = ${db().typed(sha256(token), OID.text)} and s.expires_at > now()`;
+  if (!r || !r.active) return null;
+  if (r.portal !== portalForRole(r.role)) return null; // admin and client sessions are separate: a session is valid only for its own portal
+  const clients = r.clients;
+  return {
+    userId: r.id, agencyId: r.agency_id, agencyName: r.agency_name, role: r.role,
+    fullName: r.full_name, email: r.email, clientIds: clients.map((c) => c.client_id),
+    clientRole: r.role === "client" ? (clients.some((c) => c.client_role === "admin") ? "admin" : "member") : null,
+    mustChangePassword: r.must_change_password,
+  };
 });
 
 /** Signed-in user who may still have to replace a temporary password (only the change-password page uses this). */

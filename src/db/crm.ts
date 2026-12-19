@@ -1,5 +1,5 @@
 import "server-only";
-import type { Tx } from "./sql";
+import { OID, type Tx } from "./sql";
 import { PIPELINES, type PipelineTemplate } from "@/services/pipelines";
 import { scoreLead } from "@/services/scoring";
 
@@ -211,9 +211,15 @@ export async function insertTask(tx: Tx, t: { agencyId: string; clientId: string
 }
 
 // ---------- notifications ----------
-export async function listNotifications(tx: Tx, userId: string) {
-  return tx<{ id: string; title: string; body: string | null; link: string | null; read_at: Date | null; created_at: Date }[]>`
-    select id, title, body, link, read_at, created_at from agency.notifications where user_id = ${userId} order by created_at desc limit 30`;
+/** Everything the app shell shows, in ONE statement (one network round trip): the bell's notifications, the
+ *  open-task badge and how many of the default AI agents exist (so the owner's shell only seeds them when missing). */
+export async function shellData(tx: Tx, userId: string, agencyId: string, agentKeys: string[]) {
+  const [r] = await tx<{ agents: number; open_tasks: number; notifs: { id: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }[] }[]>`
+    select (select count(*)::int from agency.ai_agents where agency_id = ${tx.typed(agencyId, OID.uuid)} and key = any(${tx.typed(agentKeys, OID.textArray)})) as agents,
+           (select count(*)::int from agency.tasks where status = 'open' and due_at < now() + interval '1 day') as open_tasks,
+           coalesce((select json_agg(n order by n.created_at desc) from (
+             select id, title, body, link, read_at, created_at from agency.notifications where user_id = ${tx.typed(userId, OID.uuid)} order by created_at desc limit 30) n), '[]'::json) as notifs`;
+  return r;
 }
 
 /** Duplicate guard: an existing lead of the same client with the same phone (last 10 digits) or email. */

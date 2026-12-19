@@ -8,12 +8,12 @@ import { formatINR } from "@/lib/format";
 import { DEFAULT_AGENTS } from "./aiAgents";
 import { DEFAULT_AGENT_MODEL, providerOf } from "@/lib/aiModels";
 
-/** Creates the default agents for an agency if it has none (idempotent). */
+/** Creates the default agents for an agency if it has none (idempotent). One statement: one network round trip. */
 export async function ensureDefaultAgents(tx: Tx, agencyId: string) {
-  for (const a of DEFAULT_AGENTS) {
-    await tx`insert into agency.ai_agents (agency_id, key, name, description, system_prompt, model)
-             values (${agencyId}, ${a.key}, ${a.name}, ${a.description}, ${a.prompt}, ${DEFAULT_AGENT_MODEL[a.key] ?? DEFAULT_MODEL}) on conflict (agency_id, key) do nothing`;
-  }
+  const rows = DEFAULT_AGENTS.map((a) => ({
+    agency_id: agencyId, key: a.key, name: a.name, description: a.description, system_prompt: a.prompt, model: DEFAULT_AGENT_MODEL[a.key] ?? DEFAULT_MODEL,
+  }));
+  await tx`insert into agency.ai_agents ${tx(rows, "agency_id", "key", "name", "description", "system_prompt", "model")} on conflict (agency_id, key) do nothing`;
 }
 
 /** Real numbers from the database for one client, given to the model as context (never invented). */

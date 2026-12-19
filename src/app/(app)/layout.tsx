@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { asUser } from "@/db/sql";
-import { listNotifications } from "@/db/crm";
+import { shellData } from "@/db/crm";
 import { isStaff, requireUser, roleLabel } from "@/services/auth";
 import { ensureDefaultAgents } from "@/services/aiService";
+import { DEFAULT_AGENTS } from "@/services/aiAgents";
 import { relativeTime } from "@/lib/format";
 import { Sidebar, type NavGroup } from "@/ui/Sidebar";
 import { ThemeToggle } from "@/ui/theme";
@@ -15,15 +16,20 @@ import { portalContext } from "@/services/entitlements";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
   const staff = isStaff(u);
-  const { notifs, openTasks } = await asUser(u.userId, async (tx) => {
-    if (u.role === "owner") await ensureDefaultAgents(tx, u.agencyId);
-    const notifs = await listNotifications(tx, u.userId);
-    const [t] = staff ? await tx<{ n: number }[]>`select count(*)::int as n from agency.tasks where status = 'open' and due_at < now() + interval '1 day'` : [{ n: 0 }];
-    return { notifs, openTasks: t.n };
-  });
-
-  // Clients see only the modules their plan includes (the pages and actions enforce this again on the server).
-  const pf = staff ? null : (await portalContext(u))?.access.features;
+  // The shell needs one statement (one network round trip: the database is far from the app servers); the client's
+  // plan is read at the same time on a separate connection. Clients see only the modules their plan includes
+  // (the pages and actions enforce this again on the server).
+  const [shell, portal] = await Promise.all([
+    asUser(u.userId, async (tx) => {
+      const keys = DEFAULT_AGENTS.map((a) => a.key);
+      const s = await shellData(tx, u.userId, u.agencyId, keys);
+      if (u.role === "owner" && s.agents < keys.length) await ensureDefaultAgents(tx, u.agencyId);
+      return s;
+    }),
+    staff ? null : portalContext(u),
+  ]);
+  const notifs = shell.notifs, openTasks = staff ? shell.open_tasks : 0;
+  const pf = portal?.access.features;
   const groups: NavGroup[] = staff ? [
     { label: "Overview", items: [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }] },
     { label: "CRM", items: [

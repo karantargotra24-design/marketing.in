@@ -45,6 +45,17 @@ describe("Anthropic (official SDK, free calls only)", () => {
     expect(calls.map((c) => c.url.replace(/^https:\/\/api\.anthropic\.com/, ""))).toEqual(["/v1/models/claude-opus-5-5", "/v1/messages/count_tokens"]);
     expect(calls.some((c) => /\/v1\/messages(\?|$)/.test(c.url))).toBe(false);
   });
+  it("Netlify AI Gateway credentials (billed to Netlify credits) are not the owner's key: not configured, no call made", async () => {
+    const { f, calls } = fake(ok);
+    const gateway = { ANTHROPIC_API_KEY: "nf-gateway-token-123456", ANTHROPIC_BASE_URL: "https://site.netlify.app/.netlify/ai" };
+    expect(await runProviderTest("anthropic", gateway, f)).toMatchObject({ ok: false, kind: "not_configured" });
+    expect(calls).toHaveLength(0);
+    expect(credentialFingerprint("anthropic", { ...SESSION, ...gateway })).toBe(credentialFingerprint("anthropic", SESSION));
+    // Opt-in: ALLOW_NETLIFY_AI_GATEWAY=1 tests (and uses) the gateway.
+    const r = await runProviderTest("anthropic", { ...gateway, ALLOW_NETLIFY_AI_GATEWAY: "1" }, f);
+    expect(r.ok).toBe(true);
+    expect(calls[0].url).toMatch(/^https:\/\/site\.netlify\.app\/\.netlify\/ai\/v1\/models\//);
+  });
   it("invalid key → auth failure; message echoing the key is redacted", async () => {
     const { f } = fake({ "/v1/models/": { status: 401, body: { type: "error", error: { type: "authentication_error", message: `invalid x-api-key ${env.ANTHROPIC_API_KEY}` } } } });
     const r = await runProviderTest("anthropic", env, f);

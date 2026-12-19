@@ -7,6 +7,7 @@ import nodemailer from "nodemailer";
 import { smtpError, smtpOptions } from "./mailer";
 import { AI_MODELS, DEFAULT_AGENT_MODEL, DEFAULT_MODEL as DEFAULT_FREE_MODEL } from "@/lib/aiModels";
 import { Ga4Error, listAccessibleProperties, readServiceAccount } from "./ga4";
+import { withoutAiGateway } from "@/lib/env";
 
 /**
  * Read-only connection tests against each provider's real API. Nothing here sends a message, places a call,
@@ -51,6 +52,7 @@ const has = (env: Env, ...names: string[]) => names.every((n) => Boolean(env[n]?
 /** Bump a provider's version when its connection test changes meaningfully: stored results then count as stale and are re-tested on the next tick. */
 const TEST_VERSION: Record<string, number> = { anthropic: 2 };
 export function credentialFingerprint(id: string, env: Env = process.env): string | null {
+  env = withoutAiGateway(env);
   const vars = PROVIDER_ENV[id];
   if (!vars) return null;
   const material = [...vars.required, ...vars.optional].map((n) => `${n}=${env[n]?.trim() ?? ""}`).join("\n");
@@ -113,7 +115,7 @@ async function anthropic(env: Env, f: Fetch): Promise<TestResult> {
   // Official SDK, no retries (the caller reports failures). Two free calls: model metadata for the exact model the app uses,
   // then a token count on the Messages endpoint the AI Center calls. Nothing is generated or billed.
   const model = DEFAULT_MODEL;
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!.trim(), fetch: f, maxRetries: 0, timeout: 10_000 });
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY!.trim(), baseURL: env.ANTHROPIC_BASE_URL?.trim() || "https://api.anthropic.com", fetch: f, maxRetries: 0, timeout: 10_000 });
   try {
     const info = await client.models.retrieve(model);
     const count = await client.messages.countTokens({ model, messages: [{ role: "user", content: "Connection check" }] });
@@ -287,6 +289,7 @@ export const isTestable = (id: string) => id in TESTS;
 export async function runProviderTest(id: string, env: Env = process.env, f: Fetch = fetch, deps: Deps = {}): Promise<TestResult> {
   const t = TESTS[id];
   if (!t) return result(false, "config", "No live test for this integration");
+  env = withoutAiGateway(env); // Netlify AI Gateway credentials are not the owner's: never tested, never used
   const vars = PROVIDER_ENV[id];
   const missing = vars.required.filter((n) => !env[n]?.trim());
   if (missing.length) return result(false, "not_configured", `Credentials required: ${missing.join(", ")}`);

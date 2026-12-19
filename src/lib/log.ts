@@ -39,13 +39,19 @@ export async function runJob<T extends Record<string, unknown>>(job: string, fn:
  * Atomically claims a periodic job so overlapping scheduler calls can't run it twice. Uses a transaction-scoped advisory lock
  * (safe with the transaction pooler) around "last claim older than interval?" + insert. Returns a release function that drops
  * the claim (call it when the job failed, so the next scheduler tick retries), or null when another run already holds it.
+ * A claim whose run never finished (the host stopped it mid-run, so it neither succeeded nor released) blocks the job only
+ * for CLAIM_TTL_MS, not for the whole interval: the next tick after that retries it.
  */
+const CLAIM_TTL_MS = 30 * 60e3;
 export async function claimJob(job: string, intervalMs: number): Promise<null | (() => Promise<void>)> {
   const name = `${job}.claim`;
   const id = await asSystem(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtext(${name}))`;
-    const [last] = await tx<{ at: Date | null }[]>`select max(created_at) as at from agency.job_runs where job = ${name} or (job = ${job} and status = 'success')`;
-    if (last?.at && Date.now() - new Date(last.at).getTime() < intervalMs) return null;
+    const [last] = await tx<{ ok: Date | null; claim: Date | null }[]>`
+      select (select max(created_at) from agency.job_runs where job = ${job} and status = 'success') as ok,
+             (select max(created_at) from agency.job_runs where job = ${name}) as claim`;
+    const age = (d: Date | null) => (d ? Date.now() - new Date(d).getTime() : Infinity);
+    if (age(last.ok) < intervalMs || age(last.claim) < Math.min(intervalMs, CLAIM_TTL_MS)) return null;
     const [row] = await tx<{ id: number | string }[]>`insert into agency.job_runs (job, status, detail) values (${name}, 'success', ${tx.json({ claimed: true } as never)}) returning id`;
     return row.id;
   });

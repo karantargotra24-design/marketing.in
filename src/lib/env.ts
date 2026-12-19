@@ -17,7 +17,25 @@ export function readServerEnv(env: Record<string, string | undefined> = process.
   return { ok: true, env: { databaseUrl: env.DATABASE_URL!, sessionSecret: env.SESSION_SECRET!, appUrl, secureCookies: appUrl.startsWith("https://") } };
 }
 
+type Env = Record<string, string | undefined>;
+
+/**
+ * Netlify's AI Gateway (on by default on credit-based plans, Free included) injects provider credentials into every function:
+ * ANTHROPIC_API_KEY plus ANTHROPIC_BASE_URL pointing at <site>/.netlify/ai. Calls through it are billed to the Netlify team's
+ * credits, which on the Free plan also pay for hosting, so injected gateway credentials are ignored unless
+ * ALLOW_NETLIFY_AI_GATEWAY=1. A key the owner sets is used as before: Netlify never overrides a key set on the project or team.
+ */
+const GATEWAY_VARS = [["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"]] as const;
+export const isAiGatewayUrl = (url?: string) => /\/\.netlify\/ai(\/|$)/.test(url ?? "");
+export function withoutAiGateway(env: Env = process.env): Env {
+  if (env.ALLOW_NETLIFY_AI_GATEWAY === "1" || !GATEWAY_VARS.some(([, base]) => isAiGatewayUrl(env[base]))) return env;
+  const own: Env = { ...env };
+  for (const [key, base] of GATEWAY_VARS) if (isAiGatewayUrl(env[base])) { delete own[key]; delete own[base]; }
+  return own;
+}
+
 /** True when a server-side secret for an integration is present. Never returns the value. */
 export function hasEnv(...names: string[]) {
-  return names.every((n) => Boolean(process.env[n] && process.env[n]!.trim()));
+  const env = withoutAiGateway();
+  return names.every((n) => Boolean(env[n]?.trim()));
 }

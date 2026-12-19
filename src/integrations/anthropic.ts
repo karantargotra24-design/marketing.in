@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { supportsServerFallback } from "@/lib/aiModels";
+import { withoutAiGateway } from "@/lib/env";
 
 export const DEFAULT_MODEL = "claude-opus-5-5"; // Claude default when an agent picks Claude without a model
 export type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -8,10 +9,15 @@ export type ChatResult =
   | { ok: true; text: string; model: string; tokensIn: number; tokensOut: number; durationMs: number }
   | { ok: false; error: string; retryable: boolean };
 
-export const anthropicConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+/** Only a key the owner set counts: Netlify AI Gateway credentials (billed to Netlify credits) are ignored, see withoutAiGateway. */
+export const anthropicConfigured = () => Boolean(withoutAiGateway().ANTHROPIC_API_KEY?.trim());
 
 let client: Anthropic | null = null;
-const getClient = () => (client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 120_000 }));
+const getClient = () => {
+  const env = withoutAiGateway();
+  // baseURL is explicit so the SDK never falls back to an injected gateway URL.
+  return (client ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || "https://api.anthropic.com", maxRetries: 2, timeout: 120_000 }));
+};
 
 /**
  * One Messages API call. Server-side refusal fallback is on (the API re-runs a declined request
