@@ -25,6 +25,10 @@ _Last updated: 19 Dec 2026_
 - Before applying it, I made an in-database snapshot (`backup_pre_whatsapp_20261219`): 36 tables, 2,878 rows, with checksums verified.
 - After the migration, all existing tables still checksum-identical to the snapshot.
 - Rollback script: `supabase/rollback/20261208000001_whatsapp_inbox.down.sql`. It was tested locally: down, then up again.
+- Restore test (19 Dec): the snapshot was restored into an isolated schema built from the live table definitions.
+  - 36 tables and 2,878 rows loaded, and every constraint passed.
+  - 33 tables are identical to live. The other 3 differ only by changes made after the snapshot: 2 new cron job runs and 1 password-reset request (its audit entry and its token on the login).
+  - The test schema was then dropped.
 
 **Ready-to-deploy build:**
 - This is the `ccr-f9efde9b-s15aac` branch, WhatsApp included.
@@ -51,6 +55,18 @@ The credit figures are estimates: measured durations × 1 GB function memory × 
 
 - One production deploy costs 15 credits.
 - AI Gateway billed invocations: 0. The live build still sends a no-token Claude model lookup to the gateway on each cron run. The ready build removes it.
+
+**Monthly operating cost:**
+
+| Item | Cost |
+|---|---|
+| Netlify | ₹0 now (Free plan; deploys blocked). Personal plan: $9/month (about ₹780). |
+| Supabase | ₹0 (Free plan). The hourly scheduler keeps it active. |
+| Groq AI | ₹0 (free tier) |
+| GitHub | ₹0 |
+| Hostinger Business Email | ₹5,940/year (about ₹495/month). Existing plan, used for SMTP. |
+
+Hostinger web hosting (₹799/month) was cancelled and expired on 13 Dec, so it isn't available for the app.
 
 **Hosting options:**
 - **Netlify Free:** wait for the credit reset, then deploy once. Your team was created on 28 Aug, so the reset is probably the 28th, but check it in Netlify.
