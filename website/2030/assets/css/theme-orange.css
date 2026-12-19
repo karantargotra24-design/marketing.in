@@ -1,0 +1,28 @@
+/* Optional theme: black #0B0B0C, electric orange #FF6200, white; Space Grotesk headings, Inter body.
+   Not linked by default. To switch the site to it, add after site.css in index.html:
+   <link rel="stylesheet" href="assets/css/theme-orange.css">
+   Fonts are self-hosted (SIL Open Font License, via Fontsource). */
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/space-grotesk-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-style:normal;font-weight:600 900;font-display:swap;src:url(../fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:400 500;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600 900;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
+:root{--red:#FF6200;--red-ink:#FF6200;--ink:#0B0B0C;--ink2:#121213}
+body{font-family:Inter,Poppins,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3,.sv-t h3,.pf-n,.pf-count,.ft-word,.ft-cta,.strip-t,.ab-stats b,.ab-sig b,.pr b,.hero-stats b,.cr-tx h3,.btn{font-family:"Space Grotesk",Inter,Poppins,sans-serif}
+h1,h2{letter-spacing:-.035em}
+/* white text on #FF6200 fails contrast, so orange buttons and badges carry near-black text */
+.btn-red,.hdr .btn-red,.hp-badge,.pl-b,.ap-tag,.ct-get li::before,.snd[aria-pressed=true]{background:#FF6200;color:#0B0B0C}
+.btn-red:hover{background:#0B0B0C;color:#fff}
+.dark .btn-red:hover,.hero .btn-red:hover{background:#fff;color:#0B0B0C}
+.btn-dark:hover{background:#FF6200;color:#0B0B0C}
+/* small orange text on white needs a darker shade */
+.pl-tag{color:#B84600}
+.cr-ind{color:#FF6200}
+.sec:not(.dark):not(.dark *) .red{color:#E45700}
+.strip{background:#FF6200;color:#0B0B0C}
+.strip-t .o{-webkit-text-stroke-color:#0B0B0C}
+.ft-word span b{-webkit-text-stroke-color:#FF6200}
+.ct-badge circle{fill:#FF6200}
+/* logo: shift the red "Media" layer to orange */
+.le img{content:url(../img/lg-edia-orange.webp)}
+::selection{background:#FF6200;color:#0B0B0C}

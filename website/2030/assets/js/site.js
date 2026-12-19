@@ -286,9 +286,16 @@
     const msg = `Hi Karan, I'd like a free growth audit.\nName: ${name}\nBusiness: ${biz}\nWhatsApp: +91 ${phone}\nInterested in: ${svcs.join(', ') || 'Not sure yet'}\nPlan: ${plan}`;
     const url = `https://wa.me/${SM.wa || '919682514271'}?text=${encodeURIComponent(msg)}`;
     track('generate_lead', { method: 'whatsapp_form', plan, services: svcs.join('|') });
+    /* keep a copy of the enquiry (Netlify Forms) so a lead is not lost if WhatsApp is closed before sending */
+    try {
+      const body = new URLSearchParams({ 'form-name': 'audit', name, biz, phone: '+91 ' + phone, plan, consent: 'yes' });
+      fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(), keepalive: true }).catch(() => {});
+    } catch (_) {}
     waSend.href = url; waSend.hidden = false;
-    const w = window.open(url, '_blank', 'noopener');
-    err.textContent = w ? '' : 'Tap "Open WhatsApp to send" to finish.';
+    const w = window.open(url, '_blank'); /* 'noopener' would make window.open return null, so detach the opener by hand */
+    if (w) try { w.opener = null; } catch (_) {}
+    const ok = $('#fOk');
+    if (ok) { ok.hidden = false; ok.textContent = w ? `Thanks, ${name.split(' ')[0]}. WhatsApp has opened with your details. Press send there and Karan will reply on WhatsApp.` : `Thanks, ${name.split(' ')[0]}. Tap "Open WhatsApp to send" below to finish.`; }
   });
 
   /* magnetic CTA (desktop pointer only) */
@@ -324,7 +331,7 @@
     gsap.from('.ab-stats > div, .ab-sig', { x: 60, opacity: 0, stagger: .12, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.ab-tx', start: 'top 85%' } });
     /* creative wall: columns drift at different speeds */
     /* process: step tabs rise in, card wipes open */
-    gsap.from('.pf-step', { y: 90, rotateX: -25, opacity: 0, transformPerspective: 1000, transformOrigin: '50% 100%', stagger: .12, duration: 1.1, ease: 'expo.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: '.pf', start: 'top 85%' } });
+    gsap.from('.pf-step', { y: 40, opacity: 0, stagger: .1, duration: .8, ease: 'expo.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: '.pf', start: 'top 85%' } });
     gsap.from('.cw-v', { scale: .8, opacity: 0, stagger: .06, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.cwall', start: 'top 70%' } });
     /* service reels: phone straightens as card arrives */
     /* services: every card's media gets the same entrance (phone straightens / map settles), logo pops */
@@ -336,7 +343,7 @@
       if (logo) tl.fromTo(logo, { scale: .4, rotate: -20 }, { scale: 1, rotate: 0, duration: .9, ease: 'back.out(2)' }, .1);
     });
     /* plans: cards flip up in 3D, prices count, recommended card floats */
-    gsap.fromTo('.pl', { rotateX: -70, y: 140, opacity: 0, transformPerspective: 1200, transformOrigin: '50% 100%' }, { rotateX: 0, y: 0, opacity: 1, duration: 1.3, stagger: .14, ease: 'expo.out', scrollTrigger: { trigger: '.pl-grid', start: 'top 82%' } });
+    gsap.fromTo('.pl', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: .8, stagger: .1, ease: 'expo.out', scrollTrigger: { trigger: '.pl-grid', start: 'top 82%' } });
     /* audit: headline letters, checklist, form slide */
     /* play-once reveals driven by IntersectionObserver (robust near page end) */
     const onView = (sel, vars) => { const els = $$(sel); if (!els.length) return; const { stagger, duration, ease, ...fr } = vars; const to = { stagger, duration, ease, paused: true, clearProps: 'transform,opacity' }; Object.keys(fr).forEach(k => to[k] = k === 'opacity' ? 1 : 0); els.forEach(e => e.style.transition = 'none'); const tw = gsap.fromTo(els, fr, { ...to, onComplete: () => els.forEach(e => e.style.transition = '') }); const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { tw.play(); io.disconnect(); } }, { threshold: .15 }); io.observe(els[0].parentElement); };
@@ -347,7 +354,7 @@
     /* footer: wordmark letters jump up one by one */
     onView('.ft-word b', { yPercent: 110, rotate: 12, stagger: .05, duration: 1.1, ease: 'expo.out' });
     onView('.ft-cta', { y: 60, opacity: 0, duration: 1, ease: 'expo.out' });
-    $$('.sec h2, .cta h2').forEach(h => gsap.from(h, { y: 60, opacity: 0, skewY: 4, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: h, start: 'top 88%' } }));
+    $$('.sec h2, .cta h2').forEach(h => gsap.from(h, { y: 40, opacity: 0, duration: .8, ease: 'expo.out', scrollTrigger: { trigger: h, start: 'top 88%' } }));
     /* marquee reacts to scroll speed */
     const strip = $('.strip'); let skew = 0;
     ST.create({ onUpdate: s => { const v = gsap.utils.clamp(-12, 12, s.getVelocity() / 250); if (Math.abs(v) > Math.abs(skew)) skew = v; } });

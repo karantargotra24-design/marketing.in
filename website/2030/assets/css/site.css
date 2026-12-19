@@ -1038,3 +1038,71 @@ html:has(#heroPhones):not(.past-hero) .hdr::before,html:has(#heroPhones):not(.pa
 }
 @media (max-width:760px){.hw h1{font-size:clamp(40px,13.1vw,60px);line-height:.95}}
 .hw h1 .ln>span{white-space:nowrap}
+
+/* ==========================================================================
+   20 Dec 2026 audit refinements
+   Removes the glossy, glowing and rainbow treatments that made the page read as
+   template-made, and fixes contrast, touch-target and small-text issues.
+   Everything below overrides earlier rules; delete this block to roll back.
+   ========================================================================== */
+
+/* header: one solid surface, no glass shimmer */
+.hdr,html:has(#heroPhones):not(.past-hero) .hdr{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;border-bottom:1px solid var(--line)}
+.hdr::before,.hdr::after{content:none;display:none;animation:none}
+.hdr .btn-red{background-image:none;box-shadow:none}
+
+/* badges and labels: flat brand red, no gloss */
+.hp-badge,.pl-b,.ap-tag,.ct-get li::before,.snd[aria-pressed=true]{background:var(--red-ink);box-shadow:none}
+.snd,.sv-tag,.hp figcaption{background:rgba(10,10,10,.78);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:none}
+.hp-badge{transform:none;animation:none}
+
+/* WhatsApp button: flat, no pulsing rings or green glow */
+.wa-fab{background:#25D366;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.wa-fab::before,.wa-fab::after{content:none;animation:none}
+
+/* services: one dark surface for all eight cards; platform colour stays in the logo only */
+.sv,.b-meta,.b-google,.b-snap,.b-spot,.b-web,.b-gbp,.b-wa,.b-ai{background:#141414;color:#fff;border:1px solid #262626;box-shadow:0 -12px 40px rgba(0,0,0,.35)}
+.b-google h3{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff}
+.b-google::after{content:none}
+.sv .sv-t li,.b-google .sv-t li,.b-gbp .sv-t li{border-color:rgba(255,255,255,.22);color:rgba(255,255,255,.86);opacity:1}
+.sv-t p{opacity:1;color:rgba(255,255,255,.82)}
+.sv .sv-logo,.b-google .sv-logo,.b-snap .sv-logo{background:#fff;box-shadow:none}
+.sv-reel,.b-google .sv-reel,.b-snap .sv-reel,.b-gbp .sv-reel{background:#0d0d0d}
+.sv-plan{border-color:rgba(255,255,255,.22)}
+.sv-phone{transform:none}
+
+/* contact: no blurred colour blobs behind the form */
+.ct-blob{display:none}
+
+/* contrast (WCAG AA) */
+.pl-tag{color:var(--red-ink)}
+.b-web .sv-t p{color:#fff}
+
+/* small text and touch targets */
+@media (max-width:760px){.hp figcaption{font-size:11px;padding:4px 7px}}
+.cr-ind{font-size:12px}
+.consent input{width:22px;height:22px;margin-top:0}
+.ft-legal a{display:inline-flex;align-items:center;min-height:32px}
+
+/* about: short introduction and cleaner signature */
+.ab-lead{margin-top:28px;max-width:46ch;font-size:16.5px;line-height:1.65;color:rgba(255,255,255,.82)}
+.ab-sig{margin-top:26px}
+.ab-sig span{display:block}
+.ab-sig .ab-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px}
+
+/* lead form success message */
+.f-ok{margin:0;padding:12px 14px;border-radius:10px;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.45);color:#d7f7e3;font-size:14px;line-height:1.5}
+
+/* footer: contact details and a wordmark that fits small screens */
+.ft-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:48px;font-size:15px}
+.ft-info>div,.ft-info>nav{display:flex;flex-direction:column;gap:8px}
+.ft-info a,.ft-info span{color:#d4d4d4;min-height:28px;display:inline-flex;align-items:center;width:max-content;max-width:100%}
+.ft-info a:hover{color:#fff}
+.ft-h{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#8a8a8a;margin-bottom:4px}
+.ft-word{font-size:min(10.6vw,176px)}
+@media (max-width:760px){.ft-info{grid-template-columns:1fr;gap:22px}.ft-info a,.ft-info span{width:auto}.ft-info nav{flex-direction:row;flex-wrap:wrap;gap:4px 20px}.ft-info nav .ft-h{flex-basis:100%}}
+
+/* contact: stack on tablets so the form never covers the headline; no red glow under the form */
+.ct-grid>*{min-width:0}
+@media (max-width:1100px){.ct-grid{grid-template-columns:minmax(0,1fr)}.ct-tx{max-width:640px}}
+.form{box-shadow:none;border:1px solid #262626}
