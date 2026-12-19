@@ -8,7 +8,7 @@ import { runScheduledBackups } from "@/services/backupStore";
 import { pruneWebhookEvents } from "@/services/whatsapp";
 
 /**
- * Scheduler hook: POST every 15 min with `Authorization: Bearer $CRON_SECRET`.
+ * Scheduler hook: POST every 15-60 min (hourly on Netlify) with `Authorization: Bearer $CRON_SECRET`.
  * Runs automation checks and changed-credential verification every call; ad sync at most every 6 hours; full integration
  * re-verification (read-only) and a workspace backup to the hosting disk once a day. Each job is recorded in agency.job_runs.
  * Whole run is time-budgeted (CRON_BUDGET_MS, default 90 s for a plain Node host; 10000 on Netlify, whose scheduler gives up
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   const automations = await runJob("automations.scheduled", () => runScheduledChecks(started + Math.round(total * 0.55)));
   // Periodic jobs are claimed atomically, so overlapping scheduler calls never run them twice; a failed run releases its claim.
   // At most ONE periodic job runs per call, so each gets the rest of the budget (a host that cuts the call short, like a
-  // Netlify scheduled function at 30 s, then never stops one halfway); the others run on the next ticks (every 15 min).
+  // Netlify scheduled function at 30 s, then never stops one halfway); the others run on the next ticks.
   let ranPeriodic = false;
   const periodic = async (job: string, everyMs: number, fn: () => Promise<Record<string, unknown>>) => {
     if (ranPeriodic) return { skipped: "another periodic job ran in this call" };

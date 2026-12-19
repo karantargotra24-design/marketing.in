@@ -1,4 +1,4 @@
-// Netlify scheduled function: replaces the Hostinger cron job. Every 15 minutes it calls the app's own /api/cron hook
+// Netlify scheduled function: replaces the Hostinger cron job. Every hour it calls the app's own /api/cron hook
 // (automations, credential re-checks, ad sync, daily backup), authenticated with CRON_SECRET.
 // Scheduled functions only run on published production deploys. Netlify's scheduler gives up on this function after ~15 s
 // (observed: 499, then a retry of the whole run), so it stops waiting after 12 s and returns normally: /api/cron runs in its
@@ -30,4 +30,6 @@ export default async (_req: Request, context: Ctx) => {
   }
 };
 
-export const config = { schedule: "*/15 * * * *" };
+// Hourly, not every 15 min: each run costs function compute (Netlify credits; ~1 GB x ~10-25 s), and on the Free plan a
+// 15-minute schedule alone would use more than the monthly allowance. Lead-triggered automations run instantly, not here.
+export const config = { schedule: "0 * * * *" };

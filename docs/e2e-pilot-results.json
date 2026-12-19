@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-19T01:59:01.739Z",
+  "at": "2026-12-19T02:07:50.824Z",
   "base": "http://127.0.0.1:3000",
   "note": "Test data; WhatsApp provider not connected, so the permitted follow-up is logged as skipped.",
   "results": [

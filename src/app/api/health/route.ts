@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     const [m] = await db()<{ n: number; last: string }[]>`select count(*)::int as n, max(name) as last from public.scapeos_migrations`;
     const [cron] = await db()<{ at: Date | null; failed24h: number }[]>`select max(created_at) as at, count(*) filter (where status = 'failed' and created_at > now() - interval '1 day')::int as failed24h from agency.job_runs`;
     const [err] = await db()<{ n: number }[]>`select count(*)::int as n from agency.error_events where created_at > now() - interval '1 day'`;
-    const cronStale = !cron.at || Date.now() - new Date(cron.at).getTime() > 45 * 60e3;
+    const cronStale = !cron.at || Date.now() - new Date(cron.at).getTime() > 150 * 60e3; // hourly scheduler + one missed run
     return Response.json({ ok: !cronStale, db: "up", latencyMs, migrations: m, lastCronAt: cron.at, cronStale, jobFailures24h: cron.failed24h, errors24h: err.n },
       { status: cronStale ? 503 : 200 });
   } catch (e) {

@@ -24,7 +24,7 @@ export async function SystemPanel({ u }: { u: SessionUser }) {
   }));
   const stored = await listBackups(u.agencyId);
   const lastJob = d.jobs[0]?.created_at;
-  const cronStale = !lastJob || nowMs() - new Date(lastJob).getTime() > 45 * 60e3;
+  const cronStale = !lastJob || nowMs() - new Date(lastJob).getTime() > 150 * 60e3; // hourly scheduler + one missed run
   const ai = d.ai.reduce((s, r) => ({ replies: s.replies + Number(r.replies), errors: s.errors + Number(r.errors), tokens: s.tokens + Number(r.tokens_in) + Number(r.tokens_out) }), { replies: 0, errors: 0, tokens: 0 });
   return (
     <div className="flex flex-col gap-4">
@@ -41,7 +41,7 @@ export async function SystemPanel({ u }: { u: SessionUser }) {
         <Stat label="AI (30 days)" value={ai.replies} sub={aiConfigured() ? `${ai.tokens.toLocaleString("en-IN")} tokens · ${ai.errors} errors` : "No AI provider connected"} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="overflow-hidden"><CardHeader title="Scheduled jobs" description="POST /api/cron every 15 min" />
+        <Card className="overflow-hidden"><CardHeader title="Scheduled jobs" description="POST /api/cron hourly" />
           <ul className="divide-y divide-line text-[12.5px]">{d.jobs.length === 0 && <li className="px-5 py-4 text-muted">No runs yet.</li>}
             {d.jobs.map((j) => <li key={j.id} className="flex items-center justify-between gap-2 px-5 py-2"><span><Badge tone={j.status === "success" ? "good" : "bad"}>{j.status}</Badge> <code>{j.job}</code>{j.error && <span className="ml-1 text-bad">{j.error}</span>}</span><span className="text-faint">{j.duration_ms} ms · {formatDateTime(j.created_at)}</span></li>)}</ul></Card>
         <Card className="overflow-hidden"><CardHeader title="Error log" description="Server errors (secrets redacted)" />

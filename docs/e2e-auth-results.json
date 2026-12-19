@@ -1,137 +1,137 @@
 {
-  "at": "2026-12-19T01:59:39.561Z",
+  "at": "2026-12-19T02:08:27.979Z",
   "base": "http://127.0.0.1:3000",
-  "run": "rqqi2",
+  "run": "s22qr",
   "results": [
     {
       "name": "unauthenticated: every private route redirects to sign-in; private APIs return 401",
       "ok": true,
-      "ms": 1503
+      "ms": 1462
     },
     {
       "name": "login screen offers exactly ADMIN LOGIN and CLIENT LOGIN, each opening its own sign-in",
       "ok": true,
-      "ms": 1042
+      "ms": 1107
     },
     {
       "name": "unauthenticated deep links open the matching login",
       "ok": true,
-      "ms": 264
+      "ms": 258
     },
     {
       "name": "admin sign-in offers setup while no Super Admin exists, and has forgot-password",
       "ok": true,
-      "ms": 713
+      "ms": 699
     },
     {
       "name": "setup rejects a wrong key",
       "ok": true,
-      "ms": 956
+      "ms": 851
     },
     {
       "name": "first Super Admin is created with the setup key and lands on the dashboard",
       "ok": true,
-      "ms": 1522
+      "ms": 1475
     },
     {
       "name": "workspace isolation: only this workspace's people are visible",
       "ok": true,
-      "ms": 156
+      "ms": 165
     },
     {
       "name": "setup is locked after the first owner (page and server)",
       "ok": true,
-      "ms": 308
+      "ms": 318
     },
     {
       "name": "a second owner cannot be created even directly in the database",
       "ok": true,
-      "ms": 24
+      "ms": 19
     },
     {
       "name": "wrong password is rejected with a generic message; repeated attempts are rate-limited",
       "ok": true,
-      "ms": 7051
+      "ms": 6686
     },
     {
       "name": "session cookie is HttpOnly, SameSite=Lax and replaced at sign-in (no fixation)",
       "ok": true,
-      "ms": 339
+      "ms": 325
     },
     {
       "name": "Super Admin adds an Agency Admin; first sign-in forces a new password",
       "ok": true,
-      "ms": 1678
+      "ms": 1657
     },
     {
       "name": "Agency Admin: manages team and sees audit log, but not Super Admin areas",
       "ok": true,
-      "ms": 1269
+      "ms": 1211
     },
     {
       "name": "Agency Team Member: client work only, no team management or audit log",
       "ok": true,
-      "ms": 810
+      "ms": 1022
     },
     {
       "name": "Super Admin creates a client with a Client Admin and a Client Team Member",
       "ok": true,
-      "ms": 1563
+      "ms": 1806
     },
     {
       "name": "Client Team Member: own portal, read-only, no billing; staff pages blocked",
       "ok": true,
-      "ms": 1558
+      "ms": 1218
     },
     {
       "name": "Client Admin: own portal with billing",
       "ok": true,
-      "ms": 622
+      "ms": 602
     },
     {
       "name": "wrong portal is rejected server-side: client at ADMIN LOGIN, admin at CLIENT LOGIN",
       "ok": true,
-      "ms": 2394
+      "ms": 2339
     },
     {
       "name": "a session is valid only for the portal it was created through",
       "ok": true,
-      "ms": 438
+      "ms": 420
     },
     {
       "name": "admin password reset signs the user out and forces a new password",
       "ok": true,
-      "ms": 1376
+      "ms": 1449
     },
     {
       "name": "sign out everywhere ends every session of the user",
       "ok": true,
-      "ms": 1293
+      "ms": 1253
     },
     {
       "name": "expired sessions are rejected",
       "ok": true,
-      "ms": 464
+      "ms": 414
     },
     {
       "name": "forgot password: honest when email is not configured; reset page rejects a bad token",
       "ok": true,
-      "ms": 927
+      "ms": 916
     },
     {
       "name": "integrations: Super Admin switches a tool off and on; status is honest",
       "ok": true,
-      "ms": 1661
+      "ms": 1629
     },
     {
       "name": "logout, then sign in again",
       "ok": true,
-      "ms": 574
+      "ms": 540
     },
     {
       "name": "mobile: sign-in, dashboard and leads fit a phone screen",
       "ok": true,
-      "ms": 5592
+      "ms": 5565
     },
     {
       "name": "no uncaught page errors or CSP violations",
