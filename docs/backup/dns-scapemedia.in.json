@@ -1,0 +1,128 @@
+{
+ "domain": "scapemedia.in",
+ "exported_at": "2026-11-30",
+ "source": "Hostinger DNS API (read-only)",
+ "records": [
+  {
+   "name": "hostingermail-c._domainkey",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "hostingermail-c.dkim.mail.hostinger.com."
+   ]
+  },
+  {
+   "name": "hostingermail-b._domainkey",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "hostingermail-b.dkim.mail.hostinger.com."
+   ]
+  },
+  {
+   "name": "reach-b._domainkey",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "reach-b.dkim.reach.hostinger.com."
+   ]
+  },
+  {
+   "name": "hostingermail-a._domainkey",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "hostingermail-a.dkim.mail.hostinger.com."
+   ]
+  },
+  {
+   "name": "reach-a._domainkey",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "reach-a.dkim.reach.hostinger.com."
+   ]
+  },
+  {
+   "name": "www",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "scapemedia.in."
+   ]
+  },
+  {
+   "name": "autodiscover",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "autodiscover.mail.hostinger.com."
+   ]
+  },
+  {
+   "name": "www.crm",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "crm.scapemedia.in."
+   ]
+  },
+  {
+   "name": "crm",
+   "type": "ALIAS",
+   "ttl": 300,
+   "records": [
+    "crm.scapemedia.in.cdn.hstgr.net."
+   ]
+  },
+  {
+   "name": "autoconfig",
+   "type": "CNAME",
+   "ttl": 300,
+   "records": [
+    "autoconfig.mail.hostinger.com."
+   ]
+  },
+  {
+   "name": "_dmarc",
+   "type": "TXT",
+   "ttl": 3600,
+   "records": [
+    "\"v=DMARC1; p=none\""
+   ]
+  },
+  {
+   "name": "@",
+   "type": "AAAA",
+   "ttl": 1800,
+   "records": [
+    "2a02:4780:11:2309:0:25e1:2a15:4"
+   ]
+  },
+  {
+   "name": "@",
+   "type": "TXT",
+   "ttl": 3600,
+   "records": [
+    "\"v=spf1 include:_spf.mail.hostinger.com include:_spf.reach.hostinger.com ~all\""
+   ]
+  },
+  {
+   "name": "@",
+   "type": "MX",
+   "ttl": 14400,
+   "records": [
+    "5 mx1.hostinger.com.",
+    "10 mx2.hostinger.com."
+   ]
+  },
+  {
+   "name": "@",
+   "type": "A",
+   "ttl": 1800,
+   "records": [
+    "92.249.46.115"
+   ]
+  }
+ ]
+}

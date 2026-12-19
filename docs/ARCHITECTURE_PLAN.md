@@ -1,3 +1,5 @@
+> **Superseded (30 Nov 2026):** this was the original v0.1 plan. Hosting is **Hostinger only**; see DEPLOYMENT.md.
+
 # AI Marketing Agency OS: Architecture & Plan (v0.1, awaiting approval)
 
 Status: PLAN ONLY. No application code written yet.

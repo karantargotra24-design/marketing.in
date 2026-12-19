@@ -1,0 +1,18 @@
+# Netlify build for ScapeMedia OS (Next.js App Router). Netlify's Next.js runtime is declared below (it is only added automatically
+# for Git-linked projects; API/CLI uploads need it listed, or every route 404s):
+# pages, route handlers and server actions run as Netlify Functions; src/proxy.ts runs before each request.
+# Secrets are NOT set here: they live in the site's environment variables (Functions + Builds scope).
+[build]
+  command = "npm run build:netlify"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+  NPM_FLAGS = "--no-audit --no-fund"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
